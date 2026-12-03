@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/cron/send-renewal-reminders", "schedule": "30 3 * * *" }
+  ]
+}
