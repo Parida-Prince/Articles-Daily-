@@ -7,7 +7,7 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const ADMIN_EMAIL = "um25336@stu.xim.edu.in";
+const ADMIN_EMAIL = "prncparida@gmail.com";
 const ADMIN_PASSWORD = "articlesadmin2025";
 
 export default function AdminPage() {
