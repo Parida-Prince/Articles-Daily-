@@ -411,29 +411,31 @@ export default function HomePage() {
       </section>
 
       {/* PRICING */}
-      <section id="pricing" style={{ maxWidth: "1000px", margin: "0 auto", padding: "80px 40px" }} className="section-pad">
+      <section id="pricing" style={{ maxWidth: "1100px", margin: "0 auto", padding: "80px 40px" }} className="section-pad">
         <div style={{ textAlign: "center", marginBottom: "64px" }}>
           <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Plans</p>
           <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Your CAT rank is built <em style={{ color: "#C9A84C" }}>one article at a time</em></h2>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "20px" }} className="pricing-grid">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "20px" }} className="pricing-grid">
           {[
-            { name: "Weekly", price: "Rs.29", duration: "7 days", badge: null },
-            { name: "Monthly", price: "Rs.49", duration: "30 days", badge: "Most Popular" },
-            { name: "2 Months", price: "Rs.89", duration: "60 days", badge: "Best Value" },
+            { name: "Weekly", price: "Rs.29", duration: "7 days", badge: null, note: null, archive: false },
+            { name: "Monthly", price: "Rs.49", duration: "30 days", badge: "Most Popular", note: null, archive: false },
+            { name: "2 Months", price: "Rs.89", duration: "60 days", badge: null, note: null, archive: true },
+            { name: "CAT 2027 Full-Year Pack", price: "Rs.399", duration: "365 days", badge: "Best Value", note: "One-time payment. No auto-renewal.", archive: true },
           ].map(plan => (
             <div key={plan.name} style={{ background: plan.badge === "Most Popular" ? "#111" : "#0d0d0d", border: plan.badge === "Most Popular" ? "1px solid #C9A84C" : "1px solid #1e1e1e", borderRadius: "8px", padding: "28px", position: "relative", textAlign: "center" }}>
               {plan.badge && <div style={{ position: "absolute", top: "-12px", left: "50%", transform: "translateX(-50%)", background: "#C9A84C", color: "#0A0A0A", padding: "4px 14px", borderRadius: "20px", fontSize: "0.75rem", fontWeight: "bold", whiteSpace: "nowrap" }}>{plan.badge}</div>}
               <div style={{ fontSize: "1.1rem", marginBottom: "8px", opacity: 0.7 }}>{plan.name}</div>
               <div style={{ fontSize: "2.5rem", fontWeight: "bold", color: "#C9A84C", marginBottom: "4px" }}>{plan.price}</div>
-              <div style={{ opacity: 0.5, fontSize: "0.85rem", marginBottom: "28px" }}>{plan.duration}</div>
+              <div style={{ opacity: 0.5, fontSize: "0.85rem", marginBottom: plan.note ? "6px" : "28px" }}>{plan.duration}</div>
+              {plan.note && <div style={{ opacity: 0.45, fontSize: "0.75rem", marginBottom: "28px" }}>{plan.note}</div>}
               <ul style={{ listStyle: "none", padding: 0, margin: "0 0 28px", textAlign: "left" }}>
                 {["4 articles daily", "Paragraph analysis", "Author's tone", "Word meanings", "Passage conclusion", "Live leaderboard", "Scan Mode", "Reading streak tracker", "Genre insights", "Mock score tracker"].map(f => (
                   <li key={f} style={{ padding: "5px 0", fontSize: "0.88rem", opacity: 0.75, display: "flex", alignItems: "center", gap: "8px" }}>
                     <span style={{ color: "#C9A84C" }}>+</span> {f}
                   </li>
                 ))}
-                {plan.name === "2 Months" && (
+                {plan.archive && (
                   <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: "6px" }}>
                     <span style={{ color: "#C9A84C" }}>&#9733;</span>
                     <span style={{ color: "#C9A84C", fontWeight: "600" }}>Past Articles Archive</span>
