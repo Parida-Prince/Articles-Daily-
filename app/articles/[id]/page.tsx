@@ -9,6 +9,7 @@ const supabase = createClient(
 );
 
 const VRS_LAUNCH_DATE = "2026-06-11";
+const ADMIN_EMAIL = "prncparida@gmail.com";
 
 function getWordCount(text) {
   if (!text) return 0;
@@ -107,9 +108,9 @@ function splitIntoSentences(text: string): string[] {
 function normalizeForMatch(s: string): string {
   return s
     .toLowerCase()
-    .replace(/[\u2018\u2019']/g, "")
-    .replace(/[\u201C\u201D"]/g, "")
-    .replace(/[\u2013\u2014]/g, "-")
+    .replace(/[‘’']/g, "")
+    .replace(/[“”"]/g, "")
+    .replace(/[–—]/g, "-")
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -334,6 +335,9 @@ export default function ArticleDetailPage() {
   const [selectedOption2, setSelectedOption2] = useState<any>(null);
   const [inferenceSubmitted2, setInferenceSubmitted2] = useState(false);
   const [showQ2, setShowQ2] = useState(false);
+  // Answer info from the server (correct index + explanation), filled after a check
+  const [answerInfo, setAnswerInfo] = useState<any>(null);
+  const [answerInfo2, setAnswerInfo2] = useState<any>(null);
 
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -532,11 +536,11 @@ export default function ArticleDetailPage() {
     const diff = Math.ceil((cat.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     setDaysUntilCAT(diff);
     async function load() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const adminMode = urlParams.get("admin") === "true";
-      setIsAdmin(adminMode);
+      // Admin is decided by the logged-in email, not by a URL parameter
       const { data: sessionData } = await supabase.auth.getSession();
       const currentUser = sessionData.session?.user ?? null;
+      const adminMode = currentUser?.email === ADMIN_EMAIL;
+      setIsAdmin(adminMode);
       setUser(currentUser);
       let subscribed = adminMode;
       if (currentUser && !adminMode) {
@@ -595,10 +599,18 @@ export default function ArticleDetailPage() {
           localStorage.setItem("last_read_" + currentUser.id, today);
         } catch(e) {}
       }
-      const { data: art } = await supabase.from("articles").select("*").eq("id", id).single();
-      if (!art) { setLoading(false); return; }
-      if (!art.is_free && !subscribed) { setAccessDenied(true); }
+
+      // Article content comes from the server, which only sends what this user may see
+      const token = sessionData.session?.access_token;
+      const artRes = await fetch(`/api/article?id=${id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!artRes.ok) { setLoading(false); return; }
+      const art = await artRes.json();
+      if (!art || art.error) { setLoading(false); return; }
+      if (!art.has_full_access) { setAccessDenied(true); }
       setArticle(art);
+
       const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split("T")[0];
       const { data: todaysArticles } = await supabase
         .from("articles")
@@ -618,7 +630,10 @@ export default function ArticleDetailPage() {
           setReadingTime(existing.reading_time_seconds);
           setShowInference(true);
           setInferenceSubmitted(true);
-          setSelectedOption(existing.inference_correct ? art.inference_answer : -1);
+          // Returning student: the server reveals the correct answer for their own attempt
+          const revealed = await checkAnswer(art.id, 1, null);
+          setAnswerInfo(revealed);
+          setSelectedOption(existing.inference_correct ? (revealed?.correct_index ?? -1) : -1);
           setButtonUnlocked(true);
           await loadLeaderboard(art.id, art.is_free, currentUser.id, subscribed, art.article_date);
           setShowLeaderboard(true);
@@ -691,6 +706,24 @@ export default function ArticleDetailPage() {
     window.addEventListener("beforeunload", handleUnload);
     return () => window.removeEventListener("beforeunload", handleUnload);
   }, [user, article, readingTime]);
+
+  // Asks the server to check an answer. choice = null means "reveal my previous attempt".
+  const checkAnswer = async (articleId: string, question: number, choice: number | null) => {
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess.session?.access_token;
+    const res = await fetch("/api/check-answer", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(
+        choice === null ? { article_id: articleId } : { article_id: articleId, question, choice }
+      ),
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  };
 
   const checkExistingAttempt = async (articleId: string, currentUserId: string) => {
     const { data } = await supabase
@@ -771,8 +804,12 @@ export default function ArticleDetailPage() {
 
   const handleSubmitInference = async () => {
     setSolvingTimerRunning(false);
+    // Server checks the answer and returns whether it is correct
+    const info = await checkAnswer(article.id, 1, selectedOption);
+    if (!info) { alert("Could not check your answer. Please try again."); setSolvingTimerRunning(true); return; }
+    setAnswerInfo(info);
     setInferenceSubmitted(true);
-    const isCorrect = selectedOption === article.inference_answer;
+    const isCorrect = info.correct;
     if (user && article) {
       const displayNameToUse = displayName || user.email.split("@")[0];
       const existing = await checkExistingAttempt(article.id, user.id);
@@ -803,8 +840,11 @@ export default function ArticleDetailPage() {
     }
   };
 
-  // CHANGE 5: Q2 submit handler — no DB writes, purely local
-  const handleSubmitInference2 = () => {
+  // CHANGE 5: Q2 submit handler — checked on the server, no leaderboard writes
+  const handleSubmitInference2 = async () => {
+    const info = await checkAnswer(article.id, 2, selectedOption2);
+    if (!info) { alert("Could not check your answer. Please try again."); return; }
+    setAnswerInfo2(info);
     setInferenceSubmitted2(true);
   };
 
@@ -853,7 +893,7 @@ export default function ArticleDetailPage() {
     </div>
   );
 
-  
+
 
   if (!article) return (
     <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
@@ -1130,8 +1170,8 @@ export default function ArticleDetailPage() {
           </div>
           <div style={{ textAlign: "center" }}>
             <div style={{ fontFamily: "Inter, sans-serif", fontSize: "0.72rem", color: theme.subtext, marginBottom: "2px" }}>ANSWER</div>
-            <div style={{ fontWeight: "bold", color: selectedOption === article.inference_answer ? "#5a9e5a" : "#c96a4a" }}>
-              {selectedOption === article.inference_answer ? "Correct" : "Wrong"}
+            <div style={{ fontWeight: "bold", color: answerInfo?.correct ? "#5a9e5a" : "#c96a4a" }}>
+              {answerInfo?.correct ? "Correct" : "Wrong"}
             </div>
           </div>
           <div style={{ textAlign: "right" }}>
@@ -1315,7 +1355,7 @@ export default function ArticleDetailPage() {
 
       <main style={{ background: theme.bg, color: theme.text, fontFamily: "'Inter', sans-serif", minHeight: "100vh", transition: "background 0.3s, color 0.3s" }}>
         <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid " + theme.border, position: "sticky", top: 0, background: theme.navBg, zIndex: 100, transition: "background 0.3s, border-color 0.3s", flexWrap: "wrap", gap: "8px" }}>
-          <a href={isAdmin ? "/articles?admin=true" : "/articles"} style={{ color: theme.gold, textDecoration: "none", fontSize: "0.85rem", fontWeight: "500", letterSpacing: "0.02em" }}>← Articles</a>
+          <a href="/articles" style={{ color: theme.gold, textDecoration: "none", fontSize: "0.85rem", fontWeight: "500", letterSpacing: "0.02em" }}>← Articles</a>
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
             {isAdmin && <span style={{ background: "#1a1a2a", color: "#8888ff", padding: "4px 12px", borderRadius: "20px", fontSize: "0.72rem", border: "1px solid #8888ff44", fontWeight: "500" }}>Admin</span>}
             <div style={{ background: isLightMode ? "#fff8e6" : "#131309", border: "1px solid #C9A84C44", padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: theme.gold, fontWeight: "600", letterSpacing: "0.03em" }}>
@@ -1401,29 +1441,6 @@ export default function ArticleDetailPage() {
           <div ref={articleBodyRef} style={{ fontFamily: "'Merriweather', Georgia, serif", lineHeight: 1.85, fontSize: "clamp(0.95rem, 2.5vw, 1.1rem)", color: theme.text }}>
             {paragraphs.map((para: string, i: number) => (
               <div key={i} style={{ marginBottom: "44px" }}>
-                {/* INLINE PAYWALL — shows after para 0 for non-subscribed users on premium articles */}
-                {accessDenied && i === 1 && (
-                  <div style={{ margin: "0 0 44px 0", background: "#111", border: "1px solid #C9A84C44", borderRadius: "12px", padding: "28px 24px", textAlign: "center" }}>
-                    <div style={{ fontSize: "1.4rem", marginBottom: "10px" }}>✦</div>
-                    <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>PREMIUM ARTICLE</div>
-                    {hasScanMode && (
-                      <div style={{ background: "#C9A84C11", border: "1px solid #C9A84C33", borderRadius: "6px", padding: "10px 14px", marginBottom: "14px", fontSize: "0.78rem", color: "#C9A84C", fontFamily: "Inter, sans-serif", lineHeight: 1.5 }}>
-                        Scan Mode found {scanModeSentences.length} key insights in this article. Subscribe to unlock them.
-                      </div>
-                    )}
-                    <p style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", lineHeight: 1.6, marginBottom: "20px" }}>
-                      Subscribe for ₹49 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge.
-                    </p>
-                    <a href="/subscribe" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "6px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "Inter, sans-serif" }}>
-                      Subscribe from ₹49
-                    </a>
-                    {!user && (
-                      <div style={{ marginTop: "12px", fontSize: "0.75rem", color: "#666", fontFamily: "Inter, sans-serif" }}>
-                        Already subscribed? <a href="/login" style={{ color: "#C9A84C", textDecoration: "none" }}>Log in</a>
-                      </div>
-                    )}
-                  </div>
-                )}
                 {para.split(/\n+/).map((line: string, idx: number) => {
                   if (!line.trim()) return null;
                   if (!scanMode) {
@@ -1466,6 +1483,30 @@ export default function ArticleDetailPage() {
             ))}
           </div>
 
+          {/* PAYWALL — shown to non-subscribers on premium articles (server sends only the first paragraph) */}
+          {accessDenied && (
+            <div style={{ margin: "0 0 44px 0", background: "#111", border: "1px solid #C9A84C44", borderRadius: "12px", padding: "28px 24px", textAlign: "center" }}>
+              <div style={{ fontSize: "1.4rem", marginBottom: "10px" }}>✦</div>
+              <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>PREMIUM ARTICLE</div>
+              {hasScanMode && (
+                <div style={{ background: "#C9A84C11", border: "1px solid #C9A84C33", borderRadius: "6px", padding: "10px 14px", marginBottom: "14px", fontSize: "0.78rem", color: "#C9A84C", fontFamily: "Inter, sans-serif", lineHeight: 1.5 }}>
+                  Scan Mode found {scanModeSentences.length} key insights in this article. Subscribe to unlock them.
+                </div>
+              )}
+              <p style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", lineHeight: 1.6, marginBottom: "20px" }}>
+                Subscribe for ₹49 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge.
+              </p>
+              <a href="/subscribe" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "6px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "Inter, sans-serif" }}>
+                Subscribe from ₹49
+              </a>
+              {!user && (
+                <div style={{ marginTop: "12px", fontSize: "0.75rem", color: "#666", fontFamily: "Inter, sans-serif" }}>
+                  Already subscribed? <a href="/login" style={{ color: "#C9A84C", textDecoration: "none" }}>Log in</a>
+                </div>
+              )}
+            </div>
+          )}
+
           {hasInference && !showInference && (
             <div style={{ marginTop: "48px", background: theme.cardBg, border: "1px solid #C9A84C44", borderRadius: "8px", padding: "28px", textAlign: "center" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "12px" }}>🧠</div>
@@ -1498,7 +1539,7 @@ export default function ArticleDetailPage() {
               <p style={{ fontFamily: "Merriweather, Georgia, serif", fontSize: "1rem", lineHeight: 1.7, marginBottom: "24px", color: theme.text }}>{article.inference_question}</p>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "20px" }}>
                 {inferenceOptions.map((opt: string, i: number) => {
-                  const isCorrect = i === article.inference_answer;
+                  const isCorrect = answerInfo?.correct_index === i;
                   const isSelected = selectedOption === i;
                   let bg = theme.quizInactive;
                   let border = "1px solid " + theme.quizBorderInactive;
@@ -1528,12 +1569,12 @@ export default function ArticleDetailPage() {
               )}
               {inferenceSubmitted && (
                 <>
-                  <div style={{ marginTop: "16px", background: selectedOption === article.inference_answer ? (isLightMode ? "#edf7ed" : "#1a2a1a") : (isLightMode ? "#fdf0ee" : "#2a1a1a"), border: "1px solid " + (selectedOption === article.inference_answer ? "#5a9e5a44" : "#c96a4a44"), borderRadius: "6px", padding: "16px" }}>
-                    <div style={{ fontFamily: "Inter, sans-serif", fontWeight: "600", fontSize: "0.85rem", marginBottom: "6px", color: selectedOption === article.inference_answer ? "#5a9e5a" : "#c96a4a" }}>
-                      {selectedOption === article.inference_answer ? "Correct! Well done." : "Not quite. The correct answer is " + String.fromCharCode(65 + article.inference_answer) + "."}
+                  <div style={{ marginTop: "16px", background: answerInfo?.correct ? (isLightMode ? "#edf7ed" : "#1a2a1a") : (isLightMode ? "#fdf0ee" : "#2a1a1a"), border: "1px solid " + (answerInfo?.correct ? "#5a9e5a44" : "#c96a4a44"), borderRadius: "6px", padding: "16px" }}>
+                    <div style={{ fontFamily: "Inter, sans-serif", fontWeight: "600", fontSize: "0.85rem", marginBottom: "6px", color: answerInfo?.correct ? "#5a9e5a" : "#c96a4a" }}>
+                      {answerInfo?.correct ? "Correct! Well done." : "Not quite. The correct answer is " + String.fromCharCode(65 + (answerInfo?.correct_index ?? 0)) + "."}
                     </div>
-                    {article.inference_explanation && (
-                      <p style={{ opacity: 0.8, fontSize: "0.85rem", lineHeight: 1.6, margin: 0, color: theme.text, fontFamily: "Inter, sans-serif" }}>{article.inference_explanation}</p>
+                    {answerInfo?.explanation && (
+                      <p style={{ opacity: 0.8, fontSize: "0.85rem", lineHeight: 1.6, margin: 0, color: theme.text, fontFamily: "Inter, sans-serif" }}>{answerInfo.explanation}</p>
                     )}
                   </div>
                   {showLeaderboard && <LeaderboardPanel />}
@@ -1548,7 +1589,7 @@ export default function ArticleDetailPage() {
                         <p style={{ fontFamily: "Merriweather, Georgia, serif", fontSize: "1rem", lineHeight: 1.7, marginBottom: "24px", color: theme.text }}>{article.inference_question_2}</p>
                         <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "20px" }}>
                           {opts2.map((opt: string, i: number) => {
-                            const isCorrect2 = i === article.inference_answer_2;
+                            const isCorrect2 = answerInfo2?.correct_index === i;
                             const isSelected2 = selectedOption2 === i;
                             let bg2 = theme.quizInactive;
                             let border2 = "1px solid " + theme.quizBorderInactive;
@@ -1577,12 +1618,12 @@ export default function ArticleDetailPage() {
                           </button>
                         )}
                         {inferenceSubmitted2 && (
-                          <div style={{ marginTop: "16px", background: selectedOption2 === article.inference_answer_2 ? (isLightMode ? "#edf7ed" : "#1a2a1a") : (isLightMode ? "#fdf0ee" : "#2a1a1a"), border: "1px solid " + (selectedOption2 === article.inference_answer_2 ? "#5a9e5a44" : "#c96a4a44"), borderRadius: "6px", padding: "16px" }}>
-                            <div style={{ fontFamily: "Inter, sans-serif", fontWeight: "600", fontSize: "0.85rem", marginBottom: "6px", color: selectedOption2 === article.inference_answer_2 ? "#5a9e5a" : "#c96a4a" }}>
-                              {selectedOption2 === article.inference_answer_2 ? "Correct! Sharp reading." : "Not quite. The correct answer is " + String.fromCharCode(65 + article.inference_answer_2) + "."}
+                          <div style={{ marginTop: "16px", background: answerInfo2?.correct ? (isLightMode ? "#edf7ed" : "#1a2a1a") : (isLightMode ? "#fdf0ee" : "#2a1a1a"), border: "1px solid " + (answerInfo2?.correct ? "#5a9e5a44" : "#c96a4a44"), borderRadius: "6px", padding: "16px" }}>
+                            <div style={{ fontFamily: "Inter, sans-serif", fontWeight: "600", fontSize: "0.85rem", marginBottom: "6px", color: answerInfo2?.correct ? "#5a9e5a" : "#c96a4a" }}>
+                              {answerInfo2?.correct ? "Correct! Sharp reading." : "Not quite. The correct answer is " + String.fromCharCode(65 + (answerInfo2?.correct_index ?? 0)) + "."}
                             </div>
-                            {article.inference_explanation_2 && (
-                              <p style={{ opacity: 0.8, fontSize: "0.85rem", lineHeight: 1.6, margin: 0, color: theme.text, fontFamily: "Inter, sans-serif" }}>{article.inference_explanation_2}</p>
+                            {answerInfo2?.explanation && (
+                              <p style={{ opacity: 0.8, fontSize: "0.85rem", lineHeight: 1.6, margin: 0, color: theme.text, fontFamily: "Inter, sans-serif" }}>{answerInfo2.explanation}</p>
                             )}
                           </div>
                         )}
@@ -1599,7 +1640,7 @@ export default function ArticleDetailPage() {
           {!article.is_free && isSubscribed && <AnalysisBlock isFreeUser={false} />}
 
           <div style={{ marginTop: "64px", paddingTop: "28px", borderTop: "1px solid " + theme.divider, display: "flex", justifyContent: "space-between" }}>
-            <a href={isAdmin ? "/articles?admin=true" : "/articles"} style={{ color: theme.gold, opacity: 0.55, textDecoration: "none", fontSize: "0.82rem", fontFamily: "'Inter', sans-serif" }}>All Articles</a>
+            <a href="/articles" style={{ color: theme.gold, opacity: 0.55, textDecoration: "none", fontSize: "0.82rem", fontFamily: "'Inter', sans-serif" }}>All Articles</a>
             <a href="/" style={{ color: theme.gold, opacity: 0.55, textDecoration: "none", fontSize: "0.82rem", fontFamily: "'Inter', sans-serif" }}>Home</a>
           </div>
         </article>

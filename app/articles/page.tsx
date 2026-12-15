@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
+
+const ADMIN_EMAIL = "prncparida@gmail.com";
 
 function getWeekStart(date: Date): string {
   const d = new Date(date);
@@ -118,16 +120,16 @@ export default function ArticlesPage() {
   }, []);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("admin") === "true") {
-      setIsAdmin(true);
-      setIsSubscribed(true);
-    }
+    const urlParams = new URLSearchParams(window.location.search);
     async function load() {
       const { data: sessionData } = await supabase.auth.getSession();
       const currentUser = sessionData.session?.user ?? null;
+      // Admin is decided by the logged-in email, not by a URL parameter
+      const adminMode = currentUser?.email === ADMIN_EMAIL;
+      setIsAdmin(adminMode);
+      if (adminMode) setIsSubscribed(true);
       setUser(currentUser);
-      if (currentUser && params.get("admin") !== "true") {
+      if (currentUser && !adminMode) {
         const { data: userData } = await supabase
           .from("users")
           .select("is_subscribed, subscribed_until, display_name, streak, plan")
@@ -163,20 +165,20 @@ export default function ArticlesPage() {
           setStreak(parseInt(storedStreak || "0"));
         } catch(e) {}
       }
-      const urlParams = new URLSearchParams(window.location.search);
-      const pd = urlParams.get("date");
+      // Date preview is an admin-only feature
+      const pd = adminMode ? urlParams.get("date") : null;
       const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
       const today = pd || istNow.toISOString().split("T")[0];
       if (pd) setPreviewDate(pd);
       let { data } = await supabase
-        .from("articles")
-        .select("id, title, genre, estimated_read_time, article_date, is_free, body")
+        .from("article_cards")
+        .select("id, title, genre, estimated_read_time, article_date, is_free, excerpt")
         .eq("article_date", today)
         .order("is_free", { ascending: false });
       if ((!data || data.length === 0) && !pd) {
         const { data: fallback } = await supabase
-          .from("articles")
-          .select("id, title, genre, estimated_read_time, article_date, is_free, body")
+          .from("article_cards")
+          .select("id, title, genre, estimated_read_time, article_date, is_free, excerpt")
           .order("article_date", { ascending: false })
           .limit(4);
         data = fallback;
@@ -196,8 +198,8 @@ export default function ArticlesPage() {
     setArchiveInferenceIds(new Set());
 
     const { data: arts } = await supabase
-      .from("articles")
-      .select("id, title, genre, estimated_read_time, article_date, is_free, body")
+      .from("article_cards")
+      .select("id, title, genre, estimated_read_time, article_date, is_free, excerpt")
       .eq("article_date", date)
       .order("is_free", { ascending: false });
 
@@ -228,11 +230,6 @@ export default function ArticlesPage() {
   };
 
   const handleArticleClick = (article: any) => {
-    if (article.is_free || isSubscribed) {
-      const adminParam = isAdmin ? "?admin=true" : "";
-      window.location.href = "/articles/" + article.id + adminParam;
-      return;
-    }
     window.location.href = "/articles/" + article.id;
   };
 
@@ -405,7 +402,7 @@ export default function ArticlesPage() {
           )}
         </div>
         <h2 style={{ fontSize: "1.25rem", fontWeight: "normal", marginBottom: "12px", lineHeight: 1.4 }}>{article.title}</h2>
-        <p style={{ opacity: 0.55, fontSize: "0.9rem", lineHeight: 1.65, marginBottom: "20px" }}>{article.body?.substring(0, 180)}...</p>
+        <p style={{ opacity: 0.55, fontSize: "0.9rem", lineHeight: 1.65, marginBottom: "20px" }}>{article.excerpt?.substring(0, 180)}...</p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ color: canRead ? "#C9A84C" : "#555", fontSize: "0.9rem", fontWeight: "bold" }}>
             {canRead ? "Read Article →" : needsLogin ? "Login to access →" : "Subscribe to unlock →"}
