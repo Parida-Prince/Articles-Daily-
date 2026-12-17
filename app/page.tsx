@@ -164,7 +164,7 @@ export default function HomePage() {
           Free Telegram Group
         </a>
         <div style={{ display: "flex", gap: "32px", justifyContent: "center", marginTop: "72px", flexWrap: "wrap" }} className="stats-row">
-          {[["4", "Articles Daily"], ["99", "%ile Results"], ["Rs.29", "Starting Price"], ["7+", "Article Genres"]].map(([num, label]) => (
+          {[["4", "Articles Daily"], ["5", "VRS Tiers"], ["Rs.29", "Starting Price"], ["7+", "Article Genres"]].map(([num, label]) => (
             <div key={label} style={{ textAlign: "center" }}>
               <div style={{ fontSize: "2rem", fontWeight: "bold", color: "#C9A84C" }}>{num}</div>
               <div style={{ fontSize: "0.8rem", opacity: 0.5, marginTop: "4px", letterSpacing: "0.1em" }}>{label}</div>
@@ -319,7 +319,7 @@ export default function HomePage() {
           {/* 7 - Scan Mode */}
           <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
             <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Scan Mode</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>8&ndash;10 key sentences that carry the full argument &mdash; highlighted so you grasp the passage structure in under a minute.</p>
+            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>2&ndash;3 key sentences in every paragraph &mdash; highlighted so you grasp the passage structure in under a minute.</p>
             <div className="feature-preview">
               <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(201,168,76,0.1)", border: "1px solid rgba(201,168,76,0.3)", borderRadius: "99px", padding: "2px 10px", marginBottom: "10px" }}>
                 <span style={{ fontSize: "9px", color: "#C9A84C", fontFamily: "sans-serif", fontWeight: "bold" }}>SCAN ON</span>
@@ -474,12 +474,12 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* TOP READERS THIS WEEK */}
+      {/* TOP READERS */}
       {topReaders.length > 0 && (
         <section style={{ maxWidth: "600px", margin: "0 auto", padding: "20px 40px 80px" }} className="section-pad">
           <div style={{ textAlign: "center", marginBottom: "32px" }}>
             <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "12px" }}>VARC Readiness Score</p>
-            <h2 style={{ fontSize: "clamp(1.6rem, 4vw, 2.2rem)", fontWeight: "normal", marginBottom: "8px" }}>Top Readers <em style={{ color: "#C9A84C" }}>This Week</em></h2>
+            <h2 style={{ fontSize: "clamp(1.6rem, 4vw, 2.2rem)", fontWeight: "normal", marginBottom: "8px" }}>Top <em style={{ color: "#C9A84C" }}>Readers</em></h2>
             <p style={{ opacity: 0.45, fontSize: "0.85rem", lineHeight: 1.6 }}>Real aspirants. Real progress. Updated live.</p>
           </div>
           <div style={{ background: "#111", border: "1px solid #C9A84C33", borderRadius: "10px", overflow: "hidden" }}>
@@ -615,7 +615,7 @@ export default function HomePage() {
           <img src="/logo.png" alt="Articles Daily+" style={{ height: "24px", width: "24px", objectFit: "contain" }} />
           <span style={{ color: "#C9A84C", fontWeight: "bold" }}>Articles Daily+</span>
         </div>
-        <span style={{ opacity: 0.4, fontSize: "0.85rem" }}>&copy; 2025 Articles Daily. Built for CAT aspirants.</span>
+        <span style={{ opacity: 0.4, fontSize: "0.85rem" }}>&copy; 2026 Articles Daily. Built for CAT aspirants.</span>
         <div style={{ display: "flex", gap: "20px" }} className="footer-links">
           {[["Telegram", "https://t.me/ArticlesDailyCATMBAVARCgroup"], ["Instagram", "https://www.instagram.com/articlesdaily_cat"], ["Contact", "https://t.me/astiflingsoul"]].map(([label, href]) => (
             <a key={label} href={href as string} target="_blank" rel="noreferrer" style={{ color: "#F5F0E8", opacity: 0.5, textDecoration: "none", fontSize: "0.85rem" }}>{label}</a>
