@@ -8,7 +8,6 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
-const VRS_LAUNCH_DATE = "2026-06-11";
 const ADMIN_EMAIL = "prncparida@gmail.com";
 
 function getWordCount(text) {
@@ -37,35 +36,6 @@ function getDifficultyFromScore(score: number) {
   else if (score >= 50) return { label: "Moderate", color: "#C9A84C" };
   else if (score >= 30) return { label: "Difficult", color: "#d4884a" };
   else return { label: "Very Difficult", color: "#c04a4a" };
-}
-
-function getDifficultyMultiplier(fkScore: number): number {
-  if (fkScore >= 70) return 0.8;
-  if (fkScore >= 50) return 1.0;
-  if (fkScore >= 30) return 1.25;
-  return 1.5;
-}
-
-function computeVRS(entries: any[]): number {
-  if (!entries || entries.length === 0) return 0;
-  const postLaunch = entries.filter(e => {
-    const d = e.created_at ? e.created_at.split("T")[0] : "";
-    return d >= VRS_LAUNCH_DATE;
-  });
-  let accuracyPoints = 0;
-  let speedBonus = 0;
-  postLaunch.forEach(e => {
-    const fk = e.fk_score ?? 55;
-    const mult = getDifficultyMultiplier(fk);
-    if (e.inference_correct) {
-      accuracyPoints += 60 * mult;
-      const expectedSecs = (e.estimated_read_time_mins ?? 4) * 60;
-      if (e.reading_time_seconds < expectedSecs) speedBonus += 5;
-    }
-  });
-  const volumePoints = postLaunch.length * 8;
-  const cappedSpeed = Math.min(speedBonus, 100);
-  return Math.round(accuracyPoints + volumePoints + cappedSpeed);
 }
 
 function getVRSTier(vrs: number) {
@@ -108,9 +78,9 @@ function splitIntoSentences(text: string): string[] {
 function normalizeForMatch(s: string): string {
   return s
     .toLowerCase()
-    .replace(/[‘’']/g, "")
-    .replace(/[“”"]/g, "")
-    .replace(/[–—]/g, "-")
+    .replace(/[\u2018\u2019']/g, "")
+    .replace(/[\u201C\u201D"]/g, "")
+    .replace(/[\u2013\u2014]/g, "-")
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -372,13 +342,8 @@ export default function ArticleDetailPage() {
     quizBorderInactive: isLightMode ? "#dddddd" : "#222222",
   };
 
-  const computeAndSaveVRS = async (currentUserId: string) => {
-    const { data: entries } = await supabase
-      .from("article_leaderboard")
-      .select("inference_correct, reading_time_seconds, fk_score, estimated_read_time_mins, created_at")
-      .eq("user_id", currentUserId);
-    if (!entries) return 0;
-    const newVRS = computeVRS(entries);
+  // Shows the VRS score the server calculated and handles tier level-ups
+  const applyVRS = (newVRS: number, currentUserId: string) => {
     const prevTierLabel = localStorage.getItem("vrs_tier_" + currentUserId);
     const newTier = getVRSTier(newVRS);
     if (prevTierLabel && prevTierLabel !== newTier.label) {
@@ -389,9 +354,7 @@ export default function ArticleDetailPage() {
       }
     }
     localStorage.setItem("vrs_tier_" + currentUserId, newTier.label);
-    await supabase.from("users").update({ vrs_score: newVRS }).eq("id", currentUserId);
     setVrsScore(newVRS);
-    return newVRS;
   };
 
   const saveReadingSession = async (currentUser: any, currentArticle: any, seconds: number) => {
@@ -804,39 +767,45 @@ export default function ArticleDetailPage() {
 
   const handleSubmitInference = async () => {
     setSolvingTimerRunning(false);
-    // Server checks the answer and returns whether it is correct
-    const info = await checkAnswer(article.id, 1, selectedOption);
-    if (!info) { alert("Could not check your answer. Please try again."); setSolvingTimerRunning(true); return; }
+
+    // Logged-out readers: check the answer only. Nothing is saved.
+    if (!user) {
+      const info = await checkAnswer(article.id, 1, selectedOption);
+      if (!info) { alert("Could not check your answer. Please try again."); setSolvingTimerRunning(true); return; }
+      setAnswerInfo(info);
+      setInferenceSubmitted(true);
+      if (article.inference_question_2) setShowQ2(true);
+      return;
+    }
+
+    // Logged-in readers: the server checks the answer, saves the attempt and recalculates VRS
+    const { data: sess } = await supabase.auth.getSession();
+    const token = sess.session?.access_token;
+    const res = await fetch("/api/submit-attempt", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        article_id: article.id,
+        choice: selectedOption,
+        reading_time_seconds: inferenceTime,
+        solving_time_seconds: solvingTime,
+      }),
+    });
+    if (!res.ok) { alert("Could not save your answer. Please try again."); setSolvingTimerRunning(true); return; }
+    const info = await res.json();
     setAnswerInfo(info);
     setInferenceSubmitted(true);
-    const isCorrect = info.correct;
-    if (user && article) {
-      const displayNameToUse = displayName || user.email.split("@")[0];
-      const existing = await checkExistingAttempt(article.id, user.id);
-      const fkResult = getFleschKincaid(article.body);
-      const fkScoreVal = fkResult ? fkResult.score : 55;
-      if (!existing) {
-        await supabase.from("article_leaderboard").insert({
-          user_id: user.id,
-          article_id: article.id,
-          display_name: displayNameToUse,
-          reading_time_seconds: inferenceTime,
-          solving_time_seconds: solvingTime,
-          inference_correct: isCorrect,
-          is_free_article: article.is_free,
-          article_date: article.article_date,
-          fk_score: fkScoreVal,
-          estimated_read_time_mins: article.estimated_read_time ?? 4,
-        });
-      }
-      await computeAndSaveVRS(user.id);
-      await loadLeaderboard(article.id, article.is_free, user.id, isSubscribed, article.article_date);
-      setShowLeaderboard(true);
-      await loadProfileData(user);
-      // CHANGE 4: trigger Q2 if article has it
-      if (article.inference_question_2) {
-        setShowQ2(true);
-      }
+    if (typeof info.vrs_score === "number") applyVRS(info.vrs_score, user.id);
+
+    await loadLeaderboard(article.id, article.is_free, user.id, isSubscribed, article.article_date);
+    setShowLeaderboard(true);
+    await loadProfileData(user);
+    // CHANGE 4: trigger Q2 if article has it
+    if (article.inference_question_2) {
+      setShowQ2(true);
     }
   };
 
@@ -893,7 +862,7 @@ export default function ArticleDetailPage() {
     </div>
   );
 
-
+  
 
   if (!article) return (
     <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
@@ -1307,7 +1276,7 @@ export default function ArticleDetailPage() {
             <div style={{ background: theme.cardBg, border: "1px solid #C9A84C33", borderRadius: "8px", padding: "28px", textAlign: "center" }}>
               <div style={{ color: theme.gold, marginBottom: "8px", fontSize: "0.9rem", fontWeight: "600", fontFamily: "Inter, sans-serif" }}>Enjoying the analysis?</div>
               <p style={{ opacity: 0.6, marginBottom: "20px", lineHeight: 1.6, color: theme.text, fontSize: "0.85rem", fontFamily: "Inter, sans-serif" }}>Subscribe to unlock 3 more articles and full analysis every day.</p>
-              <a href="/subscribe" style={{ background: theme.gold, color: "#0A0A0A", padding: "10px 24px", borderRadius: "4px", textDecoration: "none", fontWeight: "600", fontSize: "0.85rem" }}>Subscribe from ₹49</a>
+              <a href="/subscribe" style={{ background: theme.gold, color: "#0A0A0A", padding: "10px 24px", borderRadius: "4px", textDecoration: "none", fontWeight: "600", fontSize: "0.85rem" }}>Subscribe from ₹29</a>
             </div>
           )}
           {!isFreeUser && (
@@ -1494,10 +1463,10 @@ export default function ArticleDetailPage() {
                 </div>
               )}
               <p style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", lineHeight: 1.6, marginBottom: "20px" }}>
-                Subscribe for ₹49 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge.
+                Subscribe from ₹29 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge.
               </p>
               <a href="/subscribe" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "6px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "Inter, sans-serif" }}>
-                Subscribe from ₹49
+                Subscribe from ₹29
               </a>
               {!user && (
                 <div style={{ marginTop: "12px", fontSize: "0.75rem", color: "#666", fontFamily: "Inter, sans-serif" }}>
