@@ -486,7 +486,7 @@ export default function ArticleDetailPage() {
     ctx.fillText("articles-daily.vercel.app", 540, 920);
     ctx.fillStyle = "#C9A84C44";
     ctx.font = "24px serif";
-    ctx.fillText("CAT 2026 VARC Preparation", 540, 970);
+    ctx.fillText("CAT 2027 VARC Preparation", 540, 970);
     const link = document.createElement("a");
     link.download = "my-vrs-" + tier.label.toLowerCase() + ".png";
     link.href = canvas.toDataURL("image/png");
