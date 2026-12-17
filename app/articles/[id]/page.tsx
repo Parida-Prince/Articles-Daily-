@@ -357,27 +357,23 @@ export default function ArticleDetailPage() {
     setVrsScore(newVRS);
   };
 
+  // Sends the reading time to the server, which checks access and saves one session per article per day
   const saveReadingSession = async (currentUser: any, currentArticle: any, seconds: number) => {
     if (!currentUser || !currentArticle || sessionSavedRef.current) return;
     if (seconds < 30) return;
-    const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split("T")[0];
-    const { data: existing } = await supabase
-      .from("reading_sessions")
-      .select("id")
-      .eq("user_id", currentUser.id)
-      .eq("article_id", currentArticle.id)
-      .gte("completed_at", today + "T00:00:00")
-      .single();
-    if (existing) return;
     sessionSavedRef.current = true;
-    await supabase.from("reading_sessions").insert({
-      user_id: currentUser.id,
-      article_id: currentArticle.id,
-      genre: currentArticle.genre ?? "Unknown",
-      time_taken_seconds: seconds,
-      completed_at: new Date().toISOString(),
-      week_start: getWeekStart(new Date()),
-    });
+    try {
+      const { data: sess } = await supabase.auth.getSession();
+      const token = sess.session?.access_token;
+      if (!token) return;
+      await fetch("/api/reading-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ article_id: currentArticle.id, seconds }),
+      });
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const loadProfileData = async (currentUser: any) => {
@@ -861,8 +857,6 @@ export default function ArticleDetailPage() {
       <div style={{ opacity: 0.4 }}>Loading article...</div>
     </div>
   );
-
-  
 
   if (!article) return (
     <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
