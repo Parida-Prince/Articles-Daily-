@@ -9,6 +9,8 @@ const supabase = createClient(
 
 const MOCK_TYPES = ["CL", "TIME", "IMS", "SIMCAT", "Mindworkzz", "CAT Official", "Other"];
 
+const CAT_DATE = "2027-11-28T00:00:00"; // CAT 2027 exam date
+
 export default function TrackerPage() {
   const [user, setUser] = useState(null);
   const [activeTab, setActiveTab] = useState("dashboard");
@@ -30,7 +32,7 @@ export default function TrackerPage() {
   });
 
   useEffect(() => {
-    const cat = new Date("2026-11-29T00:00:00");
+    const cat = new Date(CAT_DATE);
     const diff = Math.ceil((cat.getTime() - Date.now()) / (1000 * 60 * 60 * 24));
     setDaysUntilCAT(diff);
     init();
@@ -67,12 +69,13 @@ export default function TrackerPage() {
       userMap[m.user_id].mocks.push(m);
     });
 
+    // Names come from display_name only. Emails are never read here.
     const { data: usersData } = await supabase
       .from("users")
-      .select("id, email");
+      .select("id, display_name");
 
-    const emailMap = {};
-    (usersData ?? []).forEach(u => { emailMap[u.id] = u.email; });
+    const nameMap = {};
+    (usersData ?? []).forEach(u => { nameMap[u.id] = u.display_name; });
 
     const entries = Object.values(userMap).map((u: any) => {
       const validMocks = u.mocks.filter(m => m.overall_percentile);
@@ -81,8 +84,7 @@ export default function TrackerPage() {
       const avgDILR = validMocks.filter(m => m.dilr_percentile).length ? (validMocks.filter(m => m.dilr_percentile).reduce((s, m) => s + Number(m.dilr_percentile), 0) / validMocks.filter(m => m.dilr_percentile).length) : 0;
       const avgQA = validMocks.filter(m => m.qa_percentile).length ? (validMocks.filter(m => m.qa_percentile).reduce((s, m) => s + Number(m.qa_percentile), 0) / validMocks.filter(m => m.qa_percentile).length) : 0;
       const bestOverall = validMocks.length ? Math.max(...validMocks.map(m => Number(m.overall_percentile))) : 0;
-      const email = emailMap[u.user_id] ?? "";
-      const displayName = email ? email.split("@")[0] : "Anonymous";
+      const displayName = nameMap[u.user_id] || "Anonymous";
       return {
         user_id: u.user_id,
         displayName,
@@ -199,7 +201,7 @@ export default function TrackerPage() {
         <a href="/" style={{ color: "#C9A84C", fontWeight: "bold", fontSize: "1.1rem", textDecoration: "none" }}>Articles Daily+</a>
         <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
           <div style={{ background: "#131309", border: "1px solid #C9A84C44", padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: "#C9A84C", fontWeight: "600" }}>
-            CAT 2026 — {daysUntilCAT} days
+            CAT 2027 — {daysUntilCAT} days
           </div>
           {user ? (
             <a href="/articles" style={{ color: "#C9A84C", opacity: 0.7, textDecoration: "none", fontSize: "0.85rem", border: "1px solid #C9A84C33", padding: "6px 14px", borderRadius: "4px" }}>Articles</a>
