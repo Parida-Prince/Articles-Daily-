@@ -308,6 +308,9 @@ export default function ArticleDetailPage() {
   // Answer info from the server (correct index + explanation), filled after a check
   const [answerInfo, setAnswerInfo] = useState<any>(null);
   const [answerInfo2, setAnswerInfo2] = useState<any>(null);
+  // True while a submit is in flight, so extra clicks are ignored
+  const [submitting, setSubmitting] = useState(false);
+  const [submitting2, setSubmitting2] = useState(false);
 
   const [leaderboard, setLeaderboard] = useState<any[]>([]);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -650,12 +653,8 @@ export default function ArticleDetailPage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [scrollDepthReached, showInference, article]);
 
-  useEffect(() => {
-    if (readingTime === 30 && user && article && !sessionSavedRef.current) {
-      saveReadingSession(user, article, readingTime);
-    }
-  }, [readingTime]);
-
+  // Saves the session when the reader leaves the page after 30+ seconds.
+  // "Test My Inference" saves it too, with the real reading time.
   useEffect(() => {
     const handleUnload = () => {
       if (user && article && readingTime >= 30 && !sessionSavedRef.current) {
@@ -762,14 +761,17 @@ export default function ArticleDetailPage() {
   };
 
   const handleSubmitInference = async () => {
+    if (submitting || inferenceSubmitted) return;
+    setSubmitting(true);
     setSolvingTimerRunning(false);
 
     // Logged-out readers: check the answer only. Nothing is saved.
     if (!user) {
       const info = await checkAnswer(article.id, 1, selectedOption);
-      if (!info) { alert("Could not check your answer. Please try again."); setSolvingTimerRunning(true); return; }
+      if (!info) { alert("Could not check your answer. Please try again."); setSolvingTimerRunning(true); setSubmitting(false); return; }
       setAnswerInfo(info);
       setInferenceSubmitted(true);
+      setSubmitting(false);
       if (article.inference_question_2) setShowQ2(true);
       return;
     }
@@ -790,10 +792,11 @@ export default function ArticleDetailPage() {
         solving_time_seconds: solvingTime,
       }),
     });
-    if (!res.ok) { alert("Could not save your answer. Please try again."); setSolvingTimerRunning(true); return; }
+    if (!res.ok) { alert("Could not save your answer. Please try again."); setSolvingTimerRunning(true); setSubmitting(false); return; }
     const info = await res.json();
     setAnswerInfo(info);
     setInferenceSubmitted(true);
+    setSubmitting(false);
     if (typeof info.vrs_score === "number") applyVRS(info.vrs_score, user.id);
 
     await loadLeaderboard(article.id, article.is_free, user.id, isSubscribed, article.article_date);
@@ -807,7 +810,10 @@ export default function ArticleDetailPage() {
 
   // CHANGE 5: Q2 submit handler — checked on the server, no leaderboard writes
   const handleSubmitInference2 = async () => {
+    if (submitting2 || inferenceSubmitted2) return;
+    setSubmitting2(true);
     const info = await checkAnswer(article.id, 2, selectedOption2);
+    setSubmitting2(false);
     if (!info) { alert("Could not check your answer. Please try again."); return; }
     setAnswerInfo2(info);
     setInferenceSubmitted2(true);
@@ -1525,9 +1531,9 @@ export default function ArticleDetailPage() {
                 })}
               </div>
               {!inferenceSubmitted && selectedOption !== null && (
-                <button onClick={handleSubmitInference}
-                  style={{ background: theme.gold, color: "#0A0A0A", border: "none", padding: "11px 28px", borderRadius: "4px", cursor: "pointer", fontSize: "0.88rem", fontWeight: "600", fontFamily: "Inter, sans-serif", width: "100%" }}>
-                  Submit Answer
+                <button onClick={handleSubmitInference} disabled={submitting}
+                  style={{ background: submitting ? "#555" : theme.gold, color: "#0A0A0A", border: "none", padding: "11px 28px", borderRadius: "4px", cursor: submitting ? "not-allowed" : "pointer", fontSize: "0.88rem", fontWeight: "600", fontFamily: "Inter, sans-serif", width: "100%" }}>
+                  {submitting ? "Submitting..." : "Submit Answer"}
                 </button>
               )}
               {inferenceSubmitted && (
@@ -1575,9 +1581,9 @@ export default function ArticleDetailPage() {
                           })}
                         </div>
                         {!inferenceSubmitted2 && selectedOption2 !== null && (
-                          <button onClick={handleSubmitInference2}
-                            style={{ background: theme.gold, color: "#0A0A0A", border: "none", padding: "11px 28px", borderRadius: "4px", cursor: "pointer", fontSize: "0.88rem", fontWeight: "600", fontFamily: "Inter, sans-serif", width: "100%" }}>
-                            Submit Answer
+                          <button onClick={handleSubmitInference2} disabled={submitting2}
+                            style={{ background: submitting2 ? "#555" : theme.gold, color: "#0A0A0A", border: "none", padding: "11px 28px", borderRadius: "4px", cursor: submitting2 ? "not-allowed" : "pointer", fontSize: "0.88rem", fontWeight: "600", fontFamily: "Inter, sans-serif", width: "100%" }}>
+                            {submitting2 ? "Submitting..." : "Submit Answer"}
                           </button>
                         )}
                         {inferenceSubmitted2 && (
