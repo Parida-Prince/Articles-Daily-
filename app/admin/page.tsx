@@ -8,13 +8,18 @@ const supabase = createClient(
 );
 
 const ADMIN_EMAIL = "prncparida@gmail.com";
-const ADMIN_PASSWORD = "articlesadmin2025";
+
+function getPlanPrice(plan: any) {
+  const p = plan?.toLowerCase();
+  if (p === "weekly") return 29;
+  if (p === "monthly") return 49;
+  if (p === "bimonthly" || p === "2 months" || p === "2months") return 89;
+  return 0;
+}
 
 export default function AdminPage() {
   const [unlocked, setUnlocked] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [passwordInput, setPasswordInput] = useState("");
-  const [passwordError, setPasswordError] = useState("");
   const [activeTab, setActiveTab] = useState("upload");
   const [jsonInput, setJsonInput] = useState("");
   const [jsonUploading, setJsonUploading] = useState(false);
@@ -26,7 +31,7 @@ export default function AdminPage() {
 
   const [title, setTitle] = useState("");
   const [genre, setGenre] = useState("");
-  const [sourceName, setSourceName] = useState(""); // Added for source tracking
+  const [sourceName, setSourceName] = useState("");
   const [readTime, setReadTime] = useState("4");
   const [articleDate, setArticleDate] = useState(new Date().toISOString().split("T")[0]);
   const [isFree, setIsFree] = useState(false);
@@ -42,6 +47,7 @@ export default function AdminPage() {
   const [inferenceExplanation, setInferenceExplanation] = useState("");
 
   const [dashLoading, setDashLoading] = useState(false);
+  const [dashError, setDashError] = useState("");
   const [activeSubscribers, setActiveSubscribers] = useState([]);
   const [expiringSubscribers, setExpiringSubscribers] = useState([]);
   const [planBreakdown, setPlanBreakdown] = useState({ weekly: 0, monthly: 0, bimonthly: 0 });
@@ -60,50 +66,33 @@ export default function AdminPage() {
     if (unlocked && activeTab === "dashboard") loadDashboard();
   }, [unlocked, activeTab]);
 
+  // Subscriber emails come from the server route, which checks the admin login
   const loadDashboard = async () => {
     setDashLoading(true);
-    const now = new Date().toISOString();
-    const in7days = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-    const startOfMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+    setDashError("");
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    const res = await fetch("/api/admin-dashboard", {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!res.ok) {
+      setDashError("Could not load the dashboard. Make sure you are logged in as the admin account.");
+      setDashLoading(false);
+      return;
+    }
+    const d = await res.json();
+    const subs = d.active ?? [];
+    const expiring = d.expiring ?? [];
+    const monthSubs = d.monthSubs ?? [];
 
-    const { data: subs } = await supabase
-      .from("users")
-      .select("email, plan, subscribed_until, is_subscribed")
-      .eq("is_subscribed", true)
-      .gt("subscribed_until", now)
-      .order("subscribed_until", { ascending: true });
-
-    const { data: expiring } = await supabase
-      .from("users")
-      .select("email, plan, subscribed_until")
-      .eq("is_subscribed", true)
-      .gt("subscribed_until", now)
-      .lt("subscribed_until", in7days)
-      .order("subscribed_until", { ascending: true });
-
-    const { data: monthSubs } = await supabase
-      .from("users")
-      .select("plan, subscribed_until")
-      .eq("is_subscribed", true)
-      .gte("subscribed_until", startOfMonth);
-
-    setActiveSubscribers(subs ?? []);
-    setExpiringSubscribers(expiring ?? []);
-
-    const getPlanPrice = (plan: any) => {
-      const p = plan?.toLowerCase();
-      if (p === "weekly") return 29;
-      if (p === "monthly") return 49;
-      if (p === "bimonthly" || p === "2 months" || p === "2months") return 89;
-      return 0;
-    };
+    setActiveSubscribers(subs);
+    setExpiringSubscribers(expiring);
 
     const breakdown = { weekly: 0, monthly: 0, bimonthly: 0 };
     let total = 0;
-    (subs ?? []).forEach((s: any) => {
+    subs.forEach((s: any) => {
       const p = s.plan?.toLowerCase();
-      const price = getPlanPrice(p);
-      total += price;
+      total += getPlanPrice(p);
       if (p === "weekly") breakdown.weekly++;
       else if (p === "monthly") breakdown.monthly++;
       else if (p === "bimonthly" || p === "2 months" || p === "2months") breakdown.bimonthly++;
@@ -112,7 +101,7 @@ export default function AdminPage() {
     setTotalRevenue(total);
 
     let monthly = 0;
-    (monthSubs ?? []).forEach((s: any) => { monthly += getPlanPrice(s.plan); });
+    monthSubs.forEach((s: any) => { monthly += getPlanPrice(s.plan); });
     setMonthlyRevenue(monthly);
     setDashLoading(false);
   };
@@ -123,9 +112,9 @@ export default function AdminPage() {
     const paraAnalysis = paraRows.filter(r => r.idea.trim()).map((r, i) => ({ para: i + 1, idea: r.idea.trim() }));
     const wordMeanings = wordRows.filter(r => r.word.trim() && r.meaning.trim());
     const payload: Record<string, unknown> = {
-      title: title.trim(), 
+      title: title.trim(),
       genre: genre.trim(),
-      source: sourceName.trim() || null, // Maps manual upload to database source column
+      source: sourceName.trim() || null,
       estimated_read_time: parseInt(readTime) || 4,
       article_date: articleDate,
       is_free: isFree,
@@ -166,8 +155,7 @@ export default function AdminPage() {
   };
 
   const daysLeft = (dateStr: string) => {
-    const diff = Math.ceil((new Date(dateStr).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-    return diff;
+    return Math.ceil((new Date(dateStr).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
   };
 
   const formatDate = (dateStr: string) => new Date(dateStr).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -187,19 +175,11 @@ export default function AdminPage() {
       <div style={{ width: "100%", maxWidth: "380px", textAlign: "center" }}>
         <div style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "12px" }}>ADMIN ACCESS</div>
         <h1 style={{ fontSize: "1.8rem", fontWeight: "normal", marginBottom: "8px" }}>Articles Daily+</h1>
-        <p style={{ opacity: 0.4, fontSize: "0.85rem", marginBottom: "32px" }}>Restricted. Enter password to continue.</p>
+        <p style={{ opacity: 0.4, fontSize: "0.85rem", marginBottom: "32px" }}>Restricted. Log in with the admin account to continue.</p>
         <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "32px" }}>
-          <label style={{ ...lbl, textAlign: "left" }}>ADMIN PASSWORD</label>
-          <input type="password" value={passwordInput}
-            onChange={e => { setPasswordInput(e.target.value); setPasswordError(""); }}
-            onKeyDown={e => { if (e.key === "Enter") { if (passwordInput === ADMIN_PASSWORD) setUnlocked(true); else setPasswordError("Incorrect password."); } }}
-            placeholder="Enter password"
-            style={{ ...inp, marginBottom: "12px" }} autoFocus />
-          {passwordError && <div style={{ color: "#e07070", fontSize: "0.85rem", marginBottom: "12px", textAlign: "left" }}>{passwordError}</div>}
-          <button onClick={() => { if (passwordInput === ADMIN_PASSWORD) setUnlocked(true); else setPasswordError("Incorrect password."); }}
-            style={{ background: "#C9A84C", color: "#0A0A0A", border: "none", padding: "13px", borderRadius: "4px", fontSize: "1rem", fontWeight: "bold", cursor: "pointer", width: "100%" }}>
-            Enter Admin Panel
-          </button>
+          <a href="/login" style={{ display: "block", background: "#C9A84C", color: "#0A0A0A", padding: "13px", borderRadius: "4px", fontSize: "1rem", fontWeight: "bold", textDecoration: "none" }}>
+            Go to Login
+          </a>
         </div>
         <a href="/" style={{ display: "block", marginTop: "12px", color: "#C9A84C", opacity: 0.4, textDecoration: "none", fontSize: "0.85rem" }}>Back to site</a>
       </div>
@@ -226,7 +206,7 @@ export default function AdminPage() {
               Preview Date →
             </button>
           </div>
-          <button onClick={() => setUnlocked(false)} style={{ background: "transparent", border: "1px solid #333", color: "#888", padding: "6px 14px", borderRadius: "4px", cursor: "pointer", fontSize: "0.8rem" }}>Lock</button>
+          <button onClick={async () => { await supabase.auth.signOut(); setUnlocked(false); window.location.href = "/"; }} style={{ background: "transparent", border: "1px solid #333", color: "#888", padding: "6px 14px", borderRadius: "4px", cursor: "pointer", fontSize: "0.8rem" }}>Sign out</button>
         </div>
       </nav>
 
@@ -455,7 +435,7 @@ export default function AdminPage() {
               for (const article of parsed) {
                 const payload = {
                   title: article.title?.trim(),
-                  source: article.source?.trim() || null, // Correctly reads the 'source' field
+                  source: article.source?.trim() || null,
                   genre: article.genre?.trim(),
                   estimated_read_time: article.estimated_read_time || 4,
                   article_date: article.article_date,
@@ -516,6 +496,10 @@ export default function AdminPage() {
             </div>
             <button onClick={loadDashboard} style={{ background: "transparent", border: "1px solid #C9A84C33", color: "#C9A84C", padding: "8px 20px", borderRadius: "4px", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Georgia, serif" }}>Refresh</button>
           </div>
+
+          {dashError && (
+            <div style={{ background: "#2a1a1a", border: "1px solid #9e5a5a44", color: "#e07070", padding: "16px 20px", borderRadius: "6px", marginBottom: "24px" }}>{dashError}</div>
+          )}
 
           {dashLoading ? (
             <div style={{ textAlign: "center", padding: "80px", opacity: 0.4 }}>Loading dashboard...</div>
