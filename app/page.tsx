@@ -436,10 +436,16 @@ export default function HomePage() {
                   </li>
                 ))}
                 {plan.archive && (
-                  <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: "6px" }}>
-                    <span style={{ color: "#C9A84C" }}>&#9733;</span>
-                    <span style={{ color: "#C9A84C", fontWeight: "600" }}>Past Articles Archive</span>
-                  </li>
+                  <>
+                    <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: "6px" }}>
+                      <span style={{ color: "#C9A84C" }}>&#9733;</span>
+                      <span style={{ color: "#C9A84C", fontWeight: "600" }}>Past Articles Archive</span>
+                    </li>
+                    <li style={{ padding: "7px 10px", marginTop: "8px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: "6px" }}>
+                      <span style={{ color: "#C9A84C" }}>&#9733;</span>
+                      <span style={{ color: "#C9A84C", fontWeight: "600" }}>Genre Filter</span>
+                    </li>
+                  </>
                 )}
               </ul>
               <a href="/subscribe" style={{ display: "block", background: plan.badge === "Most Popular" ? "#C9A84C" : "transparent", color: plan.badge === "Most Popular" ? "#0A0A0A" : "#C9A84C", border: "1px solid #C9A84C", padding: "13px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.95rem" }}>
