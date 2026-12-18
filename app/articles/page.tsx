@@ -559,22 +559,20 @@ export default function ArticlesPage() {
           )}
         </div>
 
-        {/* Tabs: every subscriber sees Past Articles. Without the 2 Months or yearly plan it shows a lock. */}
-        {isSubscribed && (
-          <div style={{ display: "flex", gap: "4px", marginBottom: "32px", background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "4px", width: "fit-content" }}>
-            <button
-              onClick={() => setActiveTab("today")}
-              style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "today" ? "#C9A84C" : "transparent", color: activeTab === "today" ? "#0A0A0A" : "#888", transition: "all 0.15s" }}>
-              Today
-            </button>
-            <button
-              onClick={() => setActiveTab("archive")}
-              title={fullArchive ? "" : "Included in the 2 Months and CAT 2027 Full-Year Pack plans"}
-              style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "archive" ? "#C9A84C" : "transparent", color: activeTab === "archive" ? "#0A0A0A" : (fullArchive ? "#888" : "#666"), transition: "all 0.15s", display: "flex", alignItems: "center", gap: "6px" }}>
-              Past Articles{!fullArchive && " 🔒"}
-            </button>
-          </div>
-        )}
+        {/* Tabs: everyone sees them. Without the 2 Months or yearly plan, Past Articles shows a lock and leads to the plans. */}
+        <div style={{ display: "flex", gap: "4px", marginBottom: "32px", background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "4px", width: "fit-content" }}>
+          <button
+            onClick={() => setActiveTab("today")}
+            style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "today" ? "#C9A84C" : "transparent", color: activeTab === "today" ? "#0A0A0A" : "#888", transition: "all 0.15s" }}>
+            Today
+          </button>
+          <button
+            onClick={() => setActiveTab("archive")}
+            title={fullArchive ? "" : "Included in the 2 Months and CAT 2027 Full-Year Pack plans"}
+            style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "archive" ? "#C9A84C" : "transparent", color: activeTab === "archive" ? "#0A0A0A" : (fullArchive ? "#888" : "#666"), transition: "all 0.15s", display: "flex", alignItems: "center", gap: "6px" }}>
+            Past Articles{!fullArchive && " 🔒"}
+          </button>
+        </div>
 
         {isExpiringSoon && (
           <div style={{ background: "#C9A84C", color: "#0A0A0A", padding: "12px 20px", textAlign: "center", fontFamily: "Georgia, serif", fontSize: "15px", fontWeight: "bold", borderRadius: "6px", marginBottom: "24px" }}>
@@ -663,8 +661,8 @@ export default function ArticlesPage() {
           </>
         )}
 
-        {/* ARCHIVE TAB: everyone with a subscription sees it. Without the 2 Months or yearly plan, the controls are locked. */}
-        {activeTab === "archive" && isSubscribed && (
+        {/* ARCHIVE TAB: everyone sees it. Without the 2 Months or yearly plan, the controls are locked and lead to the plans. */}
+        {activeTab === "archive" && (
           <div>
             {!fullArchive && (
               <div style={{ background: "#111", border: "1px solid #C9A84C44", borderRadius: "8px", padding: "20px 24px", marginBottom: "28px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
