@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin, getUserFromRequest } from "../../../lib/server";
-
-const ADMIN_EMAIL = "prncparida@gmail.com";
+import { loadAccessUser } from "../../../lib/access-server";
+import { ADMIN_EMAIL, canReadArticle } from "../../../lib/access-rules";
 
 // Indian Standard Time helpers, so week and day boundaries match Indian users
 function istNow() {
@@ -41,7 +41,7 @@ export async function POST(req: Request) {
 
   const { data: article } = await supabaseAdmin
     .from("articles")
-    .select("id, genre, is_free")
+    .select("id, genre, is_free, article_date")
     .eq("id", articleId)
     .single();
 
@@ -49,19 +49,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Article not found" }, { status: 404 });
   }
 
-  const { data: profile } = await supabaseAdmin
-    .from("users")
-    .select("is_subscribed, subscribed_until")
-    .eq("id", user.id)
-    .single();
-
+  const profile = await loadAccessUser(user.id);
   const isAdmin = user.email === ADMIN_EMAIL;
-  const hasActiveSub =
-    !!profile?.is_subscribed &&
-    !!profile?.subscribed_until &&
-    new Date(profile.subscribed_until) > new Date();
 
-  if (!article.is_free && !hasActiveSub && !isAdmin) {
+  if (!canReadArticle(profile, article, isAdmin)) {
     return NextResponse.json({ error: "Subscription required" }, { status: 403 });
   }
 

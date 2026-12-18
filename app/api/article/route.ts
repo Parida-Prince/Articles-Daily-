@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin, getUserFromRequest } from "../../../lib/server";
+import { loadAccessUser } from "../../../lib/access-server";
+import { ADMIN_EMAIL, canReadArticle, windowStartDate } from "../../../lib/access-rules";
 
-const ADMIN_EMAIL = "prncparida@gmail.com";
-
-// Only paying subscribers (and admin) can see these
+// Only people with access (and admin) can see these
 const PREMIUM_FIELDS = [
   "body", "paragraph_analysis", "key_words", "conclusion", "tone",
   "word_meanings", "para_summaries", "author_tone", "passage_conclusion",
@@ -36,26 +36,16 @@ export async function GET(req: Request) {
 
   const user = await getUserFromRequest(req);
   const isAdmin = user?.email === ADMIN_EMAIL;
+  const profile = user ? await loadAccessUser(user.id) : null;
 
-  let isSubscribed = false;
-  if (user) {
-    const { data: u } = await supabaseAdmin
-      .from("users")
-      .select("is_subscribed, subscribed_until")
-      .eq("id", user.id)
-      .single();
-    isSubscribed =
-      !!u?.is_subscribed &&
-      (!u.subscribed_until || new Date(u.subscribed_until) > new Date());
-  }
-
-  const fullAccess = article.is_free === true || isSubscribed || isAdmin;
+  const fullAccess = canReadArticle(profile, article, isAdmin);
+  const windowFrom = windowStartDate(profile);
 
   const out: Record<string, any> = { ...article };
   for (const f of SECRET_FIELDS) delete out[f];
 
   if (!fullAccess) {
-    // Non-subscribers see only the first paragraph of a premium article
+    // Everyone without full access sees only the first paragraph
     out.body = (article.body ?? "").split(/\r?\n\r?\n+/)[0] ?? "";
     for (const f of PREMIUM_FIELDS) {
       if (f !== "body") delete out[f];
@@ -63,5 +53,10 @@ export async function GET(req: Request) {
   }
 
   out.has_full_access = fullAccess;
+  // Tells the page why access is limited, so it can explain it
+  out.window_from = windowFrom;                                  // e.g. "2026-12-20", or null
+  out.outside_window = !fullAccess && windowFrom !== null;       // subscriber, article is before their start date
+  out.free_expired = !fullAccess && article.is_free === true;    // free article after its 24 hours
+
   return NextResponse.json(out);
 }

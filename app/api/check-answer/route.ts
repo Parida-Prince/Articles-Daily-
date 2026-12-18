@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin, getUserFromRequest } from "../../../lib/server";
-
-const ADMIN_EMAIL = "prncparida@gmail.com";
+import { loadAccessUser } from "../../../lib/access-server";
+import { ADMIN_EMAIL, canReadArticle } from "../../../lib/access-rules";
 
 // Body:
 //   { article_id, question: 1 | 2, choice: number }  -> checks one answer
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
 
   const { data: article } = await supabaseAdmin
     .from("articles")
-    .select("id, is_free, inference_answer, inference_explanation, inference_answer_2, inference_explanation_2")
+    .select("id, is_free, article_date, inference_answer, inference_explanation, inference_answer_2, inference_explanation_2")
     .eq("id", articleId)
     .single();
 
@@ -32,29 +32,15 @@ export async function POST(req: Request) {
   const user = await getUserFromRequest(req);
   const isAdmin = user?.email === ADMIN_EMAIL;
 
-  let isSubscribed = false;
-  if (user) {
-    const { data: u } = await supabaseAdmin
-      .from("users")
-      .select("is_subscribed, subscribed_until")
-      .eq("id", user.id)
-      .single();
-    isSubscribed =
-      !!u?.is_subscribed &&
-      (!u.subscribed_until || new Date(u.subscribed_until) > new Date());
-  }
-
-  // Premium questions need a subscription
-  if (!article.is_free && !isSubscribed && !isAdmin) {
-    return NextResponse.json({ error: "Subscription required" }, { status: 403 });
-  }
-
-  const question = body?.question === 2 ? 2 : 1;
-  const correctIndex = question === 2 ? article.inference_answer_2 : article.inference_answer;
-  const explanation = question === 2 ? article.inference_explanation_2 : article.inference_explanation;
-
-  // Check mode: a choice was sent
+  // Check mode: a choice was sent. Needs the same access as reading the article.
   if (typeof body?.choice === "number") {
+    const profile = user ? await loadAccessUser(user.id) : null;
+    if (!canReadArticle(profile, article, isAdmin)) {
+      return NextResponse.json({ error: "Subscription required" }, { status: 403 });
+    }
+    const question = body?.question === 2 ? 2 : 1;
+    const correctIndex = question === 2 ? article.inference_answer_2 : article.inference_answer;
+    const explanation = question === 2 ? article.inference_explanation_2 : article.inference_explanation;
     return NextResponse.json({
       correct: body.choice === correctIndex,
       correct_index: correctIndex,

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin, getUserFromRequest } from "../../../lib/server";
+import { loadAccessUser } from "../../../lib/access-server";
+import { ADMIN_EMAIL, canReadArticle } from "../../../lib/access-rules";
 
-const ADMIN_EMAIL = "prncparida@gmail.com";
 const VRS_LAUNCH_DATE = "2026-06-11";
 
 // Same Flesch-Kincaid formula the article page used, now run on the server
@@ -88,18 +89,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const { data: profile } = await supabaseAdmin
-    .from("users")
-    .select("display_name, is_subscribed, subscribed_until")
-    .eq("id", user.id)
-    .single();
-
+  const profile = await loadAccessUser(user.id);
   const isAdmin = user.email === ADMIN_EMAIL;
-  const isSubscribed =
-    !!profile?.is_subscribed &&
-    (!profile.subscribed_until || new Date(profile.subscribed_until) > new Date());
 
-  if (!article.is_free && !isSubscribed && !isAdmin) {
+  if (!canReadArticle(profile, article, isAdmin)) {
     return NextResponse.json({ error: "Subscription required" }, { status: 403 });
   }
 
