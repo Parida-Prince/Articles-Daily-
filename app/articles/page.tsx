@@ -8,6 +8,21 @@ const supabase = createClient(
 );
 
 const ADMIN_EMAIL = "prncparida@gmail.com";
+const PAGE_SIZE = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const IST_MS = 5.5 * 60 * 60 * 1000;
+
+// The 8 genres in the archive filter (spelled exactly as in the database)
+const GENRES = [
+  "Science & Technology",
+  "Science & Ecology",
+  "Social Sciences & History",
+  "Business & Economics",
+  "Philosophy & Psychology",
+  "Philosophy & Sociology",
+  "Art & Culture",
+  "Literature & Book Reviews",
+];
 
 function getWeekStart(date: Date): string {
   const d = new Date(date);
@@ -17,25 +32,58 @@ function getWeekStart(date: Date): string {
   return d.toISOString().split("T")[0];
 }
 
+// Mirrors the server rules in lib/access-rules.ts. The server is the real lock;
+// this only decides which buttons to show.
+function canReadFor(
+  a: any,
+  acc: { isAdmin: boolean; active: boolean; fullArchive: boolean; windowFrom: string | null }
+): boolean {
+  if (acc.isAdmin) return true;
+  if (a.is_free) {
+    if (acc.active) return true;
+    return Date.now() < new Date(a.article_date + "T00:00:00+05:30").getTime() + DAY_MS;
+  }
+  if (!acc.active) return false;
+  if (acc.fullArchive) return true;
+  if (acc.windowFrom) return a.article_date >= acc.windowFrom;
+  return true;
+}
+
 export default function ArticlesPage() {
   const [articles, setArticles] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
-  const [isSubscribed, setIsSubscribed] = useState(false);
-  const [isBimonthly, setIsBimonthly] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [access, setAccess] = useState<{ active: boolean; fullArchive: boolean; windowFrom: string | null }>({
+    active: false,
+    fullArchive: false,
+    windowFrom: null,
+  });
   const [isExpiringSoon, setIsExpiringSoon] = useState(false);
   const [deletingId, setDeletingId] = useState<any>(null);
   const [previewDate, setPreviewDate] = useState("");
-  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [showStickyBar, setShowStickyBar] = useState(false);
   const [howToCollapsed, setHowToCollapsed] = useState(() => {
-    try { return localStorage.getItem("htc_collapsed") === "1"; } catch(e) { return false; }
+    try { return localStorage.getItem("htc_collapsed") === "1"; } catch (e) { return false; }
   });
+
+  // Derived access: admin sees everything
+  const isSubscribed = isAdmin || access.active;
+  const fullArchive = isAdmin || access.fullArchive;
+  const accessNow = {
+    isAdmin,
+    active: access.active,
+    fullArchive: access.fullArchive,
+    windowFrom: access.windowFrom,
+  };
 
   // Archive tab state
   const [activeTab, setActiveTab] = useState<"today" | "archive">("today");
   const [archiveDate, setArchiveDate] = useState("");
+  const [archiveGenre, setArchiveGenre] = useState("");
   const [archiveArticles, setArchiveArticles] = useState<any[]>([]);
+  const [archivePage, setArchivePage] = useState(0);
+  const [archiveHasMore, setArchiveHasMore] = useState(false);
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [archiveReadIds, setArchiveReadIds] = useState<Set<string>>(new Set());
   const [archiveInferenceIds, setArchiveInferenceIds] = useState<Set<string>>(new Set());
@@ -50,6 +98,9 @@ export default function ArticlesPage() {
   const [profileLoading, setProfileLoading] = useState(false);
   const [subscriptionExpiry, setSubscriptionExpiry] = useState<string | null>(null);
   const [streak, setStreak] = useState(0);
+
+  // Yesterday in IST: the archive only shows past dates (today is on the Today tab)
+  const istYesterday = new Date(Date.now() + IST_MS - 86400000).toISOString().split("T")[0];
 
   const formatTime = (secs: number) => {
     const m = Math.floor(secs / 60);
@@ -124,31 +175,41 @@ export default function ArticlesPage() {
     async function load() {
       const { data: sessionData } = await supabase.auth.getSession();
       const currentUser = sessionData.session?.user ?? null;
+      const token = sessionData.session?.access_token;
       // Admin is decided by the logged-in email, not by a URL parameter
       const adminMode = currentUser?.email === ADMIN_EMAIL;
       setIsAdmin(adminMode);
-      if (adminMode) setIsSubscribed(true);
       setUser(currentUser);
+
+      if (currentUser) {
+        // Access rules come from the server, the same logic that guards every article
+        try {
+          const res = await fetch("/api/my-access", {
+            headers: token ? { Authorization: `Bearer ${token}` } : {},
+          });
+          if (res.ok) {
+            const a = await res.json();
+            setAccess({
+              active: !!a.active,
+              fullArchive: !!a.full_archive,
+              windowFrom: a.window_from ?? null,
+            });
+          }
+        } catch (e) {}
+      }
+
       if (currentUser && !adminMode) {
         const { data: userData } = await supabase
           .from("users")
           .select("is_subscribed, subscribed_until, display_name, streak, plan")
           .eq("id", currentUser.id)
           .single();
-        if (userData && userData.is_subscribed) {
-          if (userData.subscribed_until) {
-            const validUntil = new Date(userData.subscribed_until);
-            const now = new Date();
-            const tomorrow = new Date();
-            tomorrow.setDate(tomorrow.getDate() + 1);
-            setIsSubscribed(validUntil > now);
-            setIsExpiringSoon(validUntil > now && validUntil <= tomorrow);
-          } else {
-            setIsSubscribed(true);
-          }
-        }
-        if (userData?.plan === "bimonthly" && userData?.is_subscribed) {
-          setIsBimonthly(true);
+        if (userData?.subscribed_until) {
+          const validUntil = new Date(userData.subscribed_until);
+          const tomorrow = new Date();
+          tomorrow.setDate(tomorrow.getDate() + 1);
+          setIsExpiringSoon(validUntil > new Date() && validUntil <= tomorrow);
+          setSubscriptionExpiry(new Date(userData.subscribed_until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }));
         }
         if (userData?.display_name) {
           setDisplayName(userData.display_name);
@@ -157,17 +218,15 @@ export default function ArticlesPage() {
           setDisplayName(currentUser.email.split("@")[0]);
           setNameInput(currentUser.email.split("@")[0]);
         }
-        if (userData?.subscribed_until) {
-          setSubscriptionExpiry(new Date(userData.subscribed_until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }));
-        }
         try {
           const storedStreak = localStorage.getItem("streak_" + currentUser.id);
           setStreak(parseInt(storedStreak || "0"));
-        } catch(e) {}
+        } catch (e) {}
       }
+
       // Date preview is an admin-only feature
       const pd = adminMode ? urlParams.get("date") : null;
-      const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+      const istNow = new Date(Date.now() + IST_MS);
       const today = pd || istNow.toISOString().split("T")[0];
       if (pd) setPreviewDate(pd);
       let { data } = await supabase
@@ -189,43 +248,62 @@ export default function ArticlesPage() {
     load();
   }, []);
 
-  // Fetch archive articles for selected date
-  const loadArchiveArticles = async (date: string) => {
-    if (!date || !user) return;
+  // Loads past articles. Filters are optional: a date, a genre, or both.
+  // page 0 replaces the list; later pages add to it.
+  // Only 2 Months and yearly subscribers get here (the server would block the text anyway).
+  const runArchive = async (date: string, genre: string, page: number) => {
+    if (!user || !fullArchive) return;
+    if (!date && !genre) {
+      setArchiveArticles([]);
+      setArchiveHasMore(false);
+      return;
+    }
     setArchiveLoading(true);
-    setArchiveArticles([]);
-    setArchiveReadIds(new Set());
-    setArchiveInferenceIds(new Set());
+    const from = page * PAGE_SIZE;
 
-    const { data: arts } = await supabase
+    let q = supabase
       .from("article_cards")
       .select("id, title, genre, estimated_read_time, article_date, is_free, excerpt")
-      .eq("article_date", date)
-      .order("is_free", { ascending: false });
+      .lte("article_date", istYesterday)
+      .order("article_date", { ascending: false })
+      .order("is_free", { ascending: false })
+      .range(from, from + PAGE_SIZE - 1);
+    if (date) q = q.eq("article_date", date);
+    if (genre) q = q.eq("genre", genre);
 
-    if (arts && arts.length > 0) {
-      const articleIds = arts.map((a: any) => a.id);
+    const { data: arts } = await q;
+    const list = arts ?? [];
 
-      // Check which ones user has already read (reading_sessions)
+    if (list.length > 0) {
+      const ids = list.map((a: any) => a.id);
       const { data: sessions } = await supabase
         .from("reading_sessions")
         .select("article_id")
         .eq("user_id", user.id)
-        .in("article_id", articleIds);
-      const readSet = new Set((sessions ?? []).map((s: any) => s.article_id));
-      setArchiveReadIds(readSet);
-
-      // Check which ones user has already attempted inference (article_leaderboard)
+        .in("article_id", ids);
       const { data: attempts } = await supabase
         .from("article_leaderboard")
         .select("article_id")
         .eq("user_id", user.id)
-        .in("article_id", articleIds);
-      const inferenceSet = new Set((attempts ?? []).map((a: any) => a.article_id));
-      setArchiveInferenceIds(inferenceSet);
+        .in("article_id", ids);
+
+      setArchiveReadIds(prev => {
+        const next = page === 0 ? new Set<string>() : new Set(prev);
+        (sessions ?? []).forEach((s: any) => next.add(s.article_id));
+        return next;
+      });
+      setArchiveInferenceIds(prev => {
+        const next = page === 0 ? new Set<string>() : new Set(prev);
+        (attempts ?? []).forEach((a: any) => next.add(a.article_id));
+        return next;
+      });
+    } else if (page === 0) {
+      setArchiveReadIds(new Set());
+      setArchiveInferenceIds(new Set());
     }
 
-    setArchiveArticles(arts ?? []);
+    setArchiveArticles(prev => (page === 0 ? list : [...prev, ...list]));
+    setArchiveHasMore(list.length === PAGE_SIZE);
     setArchiveLoading(false);
   };
 
@@ -248,8 +326,14 @@ export default function ArticlesPage() {
 
   const todayLabel = new Date().toLocaleDateString("en-IN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
-  // Max date for archive picker = yesterday IST
-  const istYesterday = new Date(Date.now() + 5.5 * 60 * 60 * 1000 - 86400000).toISOString().split("T")[0];
+  const windowLabel = access.windowFrom
+    ? new Date(access.windowFrom + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+    : "";
+
+  // Locked archive controls send the reader to the plans that include them
+  const goToPlans = () => {
+    window.location.href = "/subscribe";
+  };
 
   const ProfilePanel = () => (
     <>
@@ -378,7 +462,8 @@ export default function ArticlesPage() {
 
   // Reusable article card renderer
   const ArticleCard = ({ article, showDelete = false }: { article: any; showDelete?: boolean }) => {
-    const canRead = article.is_free || isSubscribed;
+    const canRead = canReadFor(article, accessNow);
+    const outsideWindow = !canRead && isSubscribed && !!access.windowFrom && article.article_date < access.windowFrom;
     const needsLogin = !article.is_free && !user;
     const alreadyRead = archiveReadIds.has(article.id);
     const alreadyInference = archiveInferenceIds.has(article.id);
@@ -393,7 +478,6 @@ export default function ArticlesPage() {
           </span>
           <span style={{ background: "#1a1a1a", color: "#888", padding: "3px 10px", borderRadius: "20px", fontSize: "0.72rem" }}>{article.genre}</span>
           <span style={{ color: "#555", fontSize: "0.8rem", marginLeft: "auto" }}>{article.estimated_read_time} min read</span>
-          {/* Archive progress badges */}
           {activeTab === "archive" && alreadyRead && (
             <span style={{ background: "#1a2a1a", color: "#5a9e5a", border: "1px solid #5a9e5a44", padding: "3px 10px", borderRadius: "20px", fontSize: "0.7rem", fontWeight: "600" }}>✓ Read</span>
           )}
@@ -405,7 +489,13 @@ export default function ArticlesPage() {
         <p style={{ opacity: 0.55, fontSize: "0.9rem", lineHeight: 1.65, marginBottom: "20px" }}>{article.excerpt?.substring(0, 180)}...</p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ color: canRead ? "#C9A84C" : "#555", fontSize: "0.9rem", fontWeight: "bold" }}>
-            {canRead ? "Read Article →" : needsLogin ? "Login to access →" : "Subscribe to unlock →"}
+            {canRead
+              ? "Read Article →"
+              : outsideWindow
+                ? "Outside your access window"
+                : needsLogin
+                  ? "Login to access →"
+                  : "Subscribe to unlock →"}
           </span>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
             {!canRead && <span style={{ fontSize: "1.1rem" }}>🔒</span>}
@@ -469,7 +559,7 @@ export default function ArticlesPage() {
           )}
         </div>
 
-        {/* Tabs — Today / Archive (bimonthly only) */}
+        {/* Tabs: every subscriber sees Past Articles. Without the 2 Months or yearly plan it shows a lock. */}
         {isSubscribed && (
           <div style={{ display: "flex", gap: "4px", marginBottom: "32px", background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "4px", width: "fit-content" }}>
             <button
@@ -477,22 +567,12 @@ export default function ArticlesPage() {
               style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "today" ? "#C9A84C" : "transparent", color: activeTab === "today" ? "#0A0A0A" : "#888", transition: "all 0.15s" }}>
               Today
             </button>
-            {isBimonthly ? (
-              <button
-                onClick={() => setActiveTab("archive")}
-                style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "archive" ? "#C9A84C" : "transparent", color: activeTab === "archive" ? "#0A0A0A" : "#888", transition: "all 0.15s" }}>
-                Past Articles
-              </button>
-            ) : (
-              <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-                <button
-                  disabled
-                  title="Available on the 60-day ₹89 plan"
-                  style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "not-allowed", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: "transparent", color: "#444", display: "flex", alignItems: "center", gap: "6px" }}>
-                  Past Articles 🔒
-                </button>
-              </div>
-            )}
+            <button
+              onClick={() => setActiveTab("archive")}
+              title={fullArchive ? "" : "Included in the 2 Months and CAT 2027 Full-Year Pack plans"}
+              style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "archive" ? "#C9A84C" : "transparent", color: activeTab === "archive" ? "#0A0A0A" : (fullArchive ? "#888" : "#666"), transition: "all 0.15s", display: "flex", alignItems: "center", gap: "6px" }}>
+              Past Articles{!fullArchive && " 🔒"}
+            </button>
           </div>
         )}
 
@@ -522,7 +602,7 @@ export default function ArticlesPage() {
               onClick={() => {
                 const next = !howToCollapsed;
                 setHowToCollapsed(next);
-                try { localStorage.setItem("htc_collapsed", next ? "1" : "0"); } catch(e) {}
+                try { localStorage.setItem("htc_collapsed", next ? "1" : "0"); } catch (e) {}
               }}
               style={{ width: "100%", background: "transparent", border: "none", cursor: "pointer", padding: "14px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", color: "#C9A84C", fontFamily: "Inter, sans-serif" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
@@ -564,6 +644,11 @@ export default function ArticlesPage() {
         {/* TODAY TAB */}
         {activeTab === "today" && (
           <>
+            {user && access.active && !fullArchive && windowLabel && (
+              <div style={{ marginBottom: "20px", fontSize: "0.8rem", color: "#888", fontFamily: "Inter, sans-serif" }}>
+                Your plan includes articles from {windowLabel} onward.
+              </div>
+            )}
             {loading ? (
               <div style={{ textAlign: "center", padding: "80px", opacity: 0.4 }}>Loading articles...</div>
             ) : articles.length === 0 ? (
@@ -578,37 +663,85 @@ export default function ArticlesPage() {
           </>
         )}
 
-        {/* ARCHIVE TAB */}
-        {activeTab === "archive" && (
+        {/* ARCHIVE TAB: everyone with a subscription sees it. Without the 2 Months or yearly plan, the controls are locked. */}
+        {activeTab === "archive" && isSubscribed && (
           <div>
+            {!fullArchive && (
+              <div style={{ background: "#111", border: "1px solid #C9A84C44", borderRadius: "8px", padding: "20px 24px", marginBottom: "28px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
+                <div>
+                  <div style={{ color: "#C9A84C", fontWeight: "bold", marginBottom: "4px" }}>Past articles and genre filter</div>
+                  <div style={{ opacity: 0.6, fontSize: "0.9rem" }}>Included in the 2 Months and CAT 2027 Full-Year Pack plans.</div>
+                </div>
+                <button onClick={goToPlans}
+                  style={{ background: "#C9A84C", color: "#0A0A0A", border: "none", padding: "10px 24px", borderRadius: "4px", cursor: "pointer", fontWeight: "bold", fontSize: "0.9rem", whiteSpace: "nowrap", fontFamily: "Georgia, serif" }}>
+                  See plans
+                </button>
+              </div>
+            )}
+
+            <div style={{ marginBottom: "24px" }}>
+              <p style={{ color: "#C9A84C", fontSize: "0.75rem", letterSpacing: "0.15em", marginBottom: "10px", fontFamily: "Inter, sans-serif" }}>FILTER BY GENRE</p>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                {GENRES.map(g => {
+                  const selected = fullArchive && archiveGenre === g;
+                  return (
+                    <button key={g}
+                      onClick={() => {
+                        if (!fullArchive) { goToPlans(); return; }
+                        const next = selected ? "" : g;
+                        setArchiveGenre(next);
+                        setArchivePage(0);
+                        runArchive(archiveDate, next, 0);
+                      }}
+                      style={{ padding: "6px 14px", borderRadius: "20px", border: "1px solid " + (selected ? "#C9A84C" : "#333"), background: selected ? "#C9A84C22" : "transparent", color: selected ? "#C9A84C" : (fullArchive ? "#888" : "#666"), cursor: "pointer", fontSize: "0.78rem", fontFamily: "Inter, sans-serif", opacity: fullArchive ? 1 : 0.6 }}>
+                      {g}{!fullArchive && " 🔒"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div style={{ marginBottom: "28px" }}>
-              <p style={{ color: "#C9A84C", fontSize: "0.75rem", letterSpacing: "0.15em", marginBottom: "10px", fontFamily: "Inter, sans-serif" }}>SELECT A PAST DATE</p>
+              <p style={{ color: "#C9A84C", fontSize: "0.75rem", letterSpacing: "0.15em", marginBottom: "10px", fontFamily: "Inter, sans-serif" }}>SELECT A DATE (OPTIONAL)</p>
               <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
                 <input
                   type="date"
                   max={istYesterday}
+                  disabled={!fullArchive}
                   value={archiveDate}
+                  onClick={() => { if (!fullArchive) goToPlans(); }}
                   onChange={e => {
-                    setArchiveDate(e.target.value);
-                    if (e.target.value) loadArchiveArticles(e.target.value);
+                    if (!fullArchive) return;
+                    const v = e.target.value;
+                    setArchiveDate(v);
+                    setArchivePage(0);
+                    runArchive(v, archiveGenre, 0);
                   }}
-                  style={{ background: "#111", border: "1px solid #C9A84C44", color: "#F5F0E8", padding: "10px 16px", borderRadius: "6px", fontSize: "0.9rem", fontFamily: "Inter, sans-serif", cursor: "pointer", outline: "none" }}
+                  style={{ background: "#111", border: "1px solid #C9A84C44", color: "#F5F0E8", padding: "10px 16px", borderRadius: "6px", fontSize: "0.9rem", fontFamily: "Inter, sans-serif", cursor: fullArchive ? "pointer" : "not-allowed", outline: "none", opacity: fullArchive ? 1 : 0.5 }}
                 />
-                {archiveDate && (
-                  <span style={{ opacity: 0.45, fontSize: "0.85rem", fontFamily: "Inter, sans-serif" }}>
-                    {new Date(archiveDate + "T00:00:00").toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-                  </span>
+                {archiveDate && fullArchive && (
+                  <button
+                    onClick={() => {
+                      setArchiveDate("");
+                      setArchivePage(0);
+                      runArchive("", archiveGenre, 0);
+                    }}
+                    style={{ background: "transparent", border: "1px solid #333", color: "#888", padding: "8px 14px", borderRadius: "4px", cursor: "pointer", fontSize: "0.78rem", fontFamily: "Inter, sans-serif" }}>
+                    Clear date
+                  </button>
                 )}
               </div>
-              <p style={{ opacity: 0.35, fontSize: "0.75rem", marginTop: "8px", fontFamily: "Inter, sans-serif" }}>
-                ✓ Read and ✓ Attempted badges show your progress on each article.
-              </p>
+              {fullArchive && (
+                <p style={{ opacity: 0.35, fontSize: "0.75rem", marginTop: "8px", fontFamily: "Inter, sans-serif" }}>
+                  ✓ Read and ✓ Attempted badges show your progress on each article.
+                </p>
+              )}
             </div>
 
-            {!archiveDate && (
+            {fullArchive && !archiveDate && !archiveGenre && (
               <div style={{ textAlign: "center", padding: "60px 20px", opacity: 0.35 }}>
-                <div style={{ fontSize: "2rem", marginBottom: "12px" }}>📅</div>
-                <div style={{ fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>Pick a date above to view past articles</div>
+                <div style={{ fontSize: "2rem", marginBottom: "12px" }}>📚</div>
+                <div style={{ fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>Pick a genre or a date to browse past articles</div>
               </div>
             )}
 
@@ -616,17 +749,31 @@ export default function ArticlesPage() {
               <div style={{ textAlign: "center", padding: "60px", opacity: 0.4, fontFamily: "Inter, sans-serif" }}>Loading...</div>
             )}
 
-            {!archiveLoading && archiveDate && archiveArticles.length === 0 && (
+            {fullArchive && !archiveLoading && (archiveDate || archiveGenre) && archiveArticles.length === 0 && (
               <div style={{ textAlign: "center", padding: "60px 20px", opacity: 0.4 }}>
-                <div style={{ fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>No articles found for this date.</div>
+                <div style={{ fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>No articles found.</div>
               </div>
             )}
 
-            {!archiveLoading && archiveArticles.length > 0 && (
+            {archiveArticles.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
                 {archiveArticles.map((article: any) => (
                   <ArticleCard key={article.id} article={article} showDelete={false} />
                 ))}
+              </div>
+            )}
+
+            {fullArchive && !archiveLoading && archiveHasMore && (
+              <div style={{ textAlign: "center", marginTop: "24px" }}>
+                <button
+                  onClick={() => {
+                    const next = archivePage + 1;
+                    setArchivePage(next);
+                    runArchive(archiveDate, archiveGenre, next);
+                  }}
+                  style={{ background: "transparent", border: "1px solid #C9A84C44", color: "#C9A84C", padding: "10px 24px", borderRadius: "4px", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif" }}>
+                  Load more
+                </button>
               </div>
             )}
           </div>
