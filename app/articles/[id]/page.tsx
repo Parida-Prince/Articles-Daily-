@@ -265,6 +265,11 @@ export default function ArticleDetailPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState(false);
+  // Access details from the server (/api/article)
+  const [hasFullAccess, setHasFullAccess] = useState(false);
+  const [outsideWindow, setOutsideWindow] = useState(false);
+  const [windowFrom, setWindowFrom] = useState<string | null>(null);
+  const [freeExpired, setFreeExpired] = useState(false);
 
   const [readingTime, setReadingTime] = useState<number>(() => {
     if (typeof window === "undefined") return 0;
@@ -571,6 +576,10 @@ export default function ArticleDetailPage() {
       const art = await artRes.json();
       if (!art || art.error) { setLoading(false); return; }
       if (!art.has_full_access) { setAccessDenied(true); }
+      setHasFullAccess(!!art.has_full_access);
+      setOutsideWindow(!!art.outside_window);
+      setWindowFrom(art.window_from ?? null);
+      setFreeExpired(!!art.free_expired);
       setArticle(art);
 
       const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split("T")[0];
@@ -839,6 +848,8 @@ export default function ArticleDetailPage() {
   const fk = getFleschKincaid(article?.body);
   const fkLabel = fk ? getDifficultyFromScore(fk.score) : null;
   const hasInference = article?.inference_question && inferenceOptions.length > 0;
+  // The inference test needs full access; locked readers would get an error from the server
+  const canTest = hasInference && !accessDenied;
   const scanModeSentences: string[] = Array.isArray(article?.scan_mode_sentences)
     ? article.scan_mode_sentences
     : (parseJSON(article?.scan_mode_sentences) ?? []);
@@ -850,6 +861,10 @@ export default function ArticleDetailPage() {
     [scanMode, article?.id]
   );
   const currentTier = getVRSTier(vrsScore);
+  // Start date of the subscriber's access window, shown when an article falls before it
+  const windowLabel = windowFrom
+    ? new Date(windowFrom + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" })
+    : null;
 
   const getMedalColor = (rank: number) => {
     if (rank === 1) return "#FFD700";
@@ -1452,18 +1467,33 @@ export default function ArticleDetailPage() {
             ))}
           </div>
 
-          {/* PAYWALL — shown to non-subscribers on premium articles (server sends only the first paragraph) */}
-          {accessDenied && (
+          {/* OUTSIDE THE SUBSCRIBER'S ACCESS WINDOW — shown to subscribers on articles dated before their plan's start */}
+          {accessDenied && outsideWindow && (
+            <div style={{ margin: "0 0 44px 0", background: "#111", border: "1px solid #C9A84C44", borderRadius: "12px", padding: "28px 24px", textAlign: "center" }}>
+              <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>OUTSIDE YOUR ACCESS WINDOW</div>
+              <p style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", lineHeight: 1.6, marginBottom: "20px" }}>
+                This article is older than your plan&apos;s access window.{windowLabel ? ` Your plan includes articles from ${windowLabel} onward.` : ""} Past articles are included in the 2 Months and CAT 2027 Full-Year Pack plans.
+              </p>
+              <a href="/subscribe" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "6px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "Inter, sans-serif" }}>
+                See plans
+              </a>
+            </div>
+          )}
+
+          {/* PAYWALL — shown to non-subscribers on premium articles, and to everyone on expired free articles (server sends only the first paragraph) */}
+          {accessDenied && !outsideWindow && (
             <div style={{ margin: "0 0 44px 0", background: "#111", border: "1px solid #C9A84C44", borderRadius: "12px", padding: "28px 24px", textAlign: "center" }}>
               <div style={{ fontSize: "1.4rem", marginBottom: "10px" }}>✦</div>
-              <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>PREMIUM ARTICLE</div>
+              <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>{freeExpired ? "FREE PREVIEW ENDED" : "PREMIUM ARTICLE"}</div>
               {hasScanMode && (
                 <div style={{ background: "#C9A84C11", border: "1px solid #C9A84C33", borderRadius: "6px", padding: "10px 14px", marginBottom: "14px", fontSize: "0.78rem", color: "#C9A84C", fontFamily: "Inter, sans-serif", lineHeight: 1.5 }}>
                   Scan Mode found {scanModeSentences.length} key insights in this article. Subscribe to unlock them.
                 </div>
               )}
               <p style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", lineHeight: 1.6, marginBottom: "20px" }}>
-                Subscribe from ₹29 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge.
+                {freeExpired
+                  ? "Free articles stay open for 24 hours after they are published. Subscribe from ₹29 to keep reading, with para analysis, author tone, word meanings, Scan Mode and the daily inference challenge."
+                  : "Subscribe from ₹29 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge."}
               </p>
               <a href="/subscribe" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "6px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "Inter, sans-serif" }}>
                 Subscribe from ₹29
@@ -1476,7 +1506,7 @@ export default function ArticleDetailPage() {
             </div>
           )}
 
-          {hasInference && !showInference && (
+          {canTest && !showInference && (
             <div style={{ marginTop: "48px", background: theme.cardBg, border: "1px solid #C9A84C44", borderRadius: "8px", padding: "28px", textAlign: "center" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "12px" }}>🧠</div>
               <div style={{ fontFamily: "Inter, sans-serif", color: theme.gold, fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.12em", marginBottom: "8px" }}>TEST YOUR INFERENCE</div>
@@ -1496,7 +1526,7 @@ export default function ArticleDetailPage() {
             </div>
           )}
 
-          {hasInference && showInference && (
+          {canTest && showInference && (
             <div style={{ marginTop: "48px", background: theme.cardBg, border: "1px solid #C9A84C44", borderRadius: "8px", padding: "32px" }}>
               <div style={{ fontFamily: "Inter, sans-serif", color: theme.gold, fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.12em", marginBottom: "4px" }}>
                 {article.inference_question_2 ? "QUESTION 1 OF 2" : "INFERENCE QUESTION"}
@@ -1604,9 +1634,8 @@ export default function ArticleDetailPage() {
             </div>
           )}
 
-          {article.is_free && !isSubscribed && <AnalysisBlock isFreeUser={true} />}
-          {article.is_free && isSubscribed && <AnalysisBlock isFreeUser={false} />}
-          {!article.is_free && isSubscribed && <AnalysisBlock isFreeUser={false} />}
+          {/* Analysis only for readers the server has granted full access to */}
+          {hasFullAccess && <AnalysisBlock isFreeUser={!isSubscribed} />}
 
           <div style={{ marginTop: "64px", paddingTop: "28px", borderTop: "1px solid " + theme.divider, display: "flex", justifyContent: "space-between" }}>
             <a href="/articles" style={{ color: theme.gold, opacity: 0.55, textDecoration: "none", fontSize: "0.82rem", fontFamily: "'Inter', sans-serif" }}>All Articles</a>
