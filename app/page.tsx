@@ -97,6 +97,7 @@ export default function HomePage() {
     <main style={{ background: "#0A0A0A", color: "#F5F0E8", fontFamily: "'Georgia', serif", minHeight: "100vh" }}>
       <style>{`
         * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
         @media (max-width: 640px) {
           .nav-links { display: none !important; }
           .hero-section { padding: 60px 20px 40px !important; }
@@ -168,6 +169,8 @@ export default function HomePage() {
           <a href="#features" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Features</a>
           <a href="#pricing" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Pricing</a>
           <a href="#testimonials" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Reviews</a>
+          <a href="#faq" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>FAQ</a>
+          <a href="#feedback" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Feedback</a>
           {user ? (
             <a href="/articles" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "8px 20px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>My Articles</a>
           ) : (
@@ -659,7 +662,7 @@ export default function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" style={{ maxWidth: "760px", margin: "0 auto", padding: "40px 40px 80px" }} className="section-pad">
+      <section id="faq" style={{ maxWidth: "760px", margin: "0 auto", padding: "40px 40px 80px", scrollMarginTop: "100px" }} className="section-pad">
         <div style={{ textAlign: "center", marginBottom: "48px" }}>
           <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>FAQ</p>
           <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Common <em style={{ color: "#C9A84C" }}>questions</em></h2>
@@ -675,7 +678,7 @@ export default function HomePage() {
       </section>
 
       {/* FEEDBACK — Tally form */}
-      <section id="feedback" style={{ maxWidth: "700px", margin: "0 auto", padding: "40px 40px 80px", textAlign: "center" }} className="section-pad">
+      <section id="feedback" style={{ maxWidth: "700px", margin: "0 auto", padding: "40px 40px 80px", textAlign: "center", scrollMarginTop: "100px" }} className="section-pad">
         <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Feedback</p>
         <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal", marginBottom: "16px" }}>Help us <em style={{ color: "#C9A84C" }}>improve</em></h2>
         <p style={{ opacity: 0.6, marginBottom: "32px", lineHeight: 1.6 }}>Tell us what would make Articles Daily+ better. It takes about a minute.</p>
