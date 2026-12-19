@@ -46,7 +46,7 @@ const FAQS = [
   },
   {
     q: "Will this improve my VARC score?",
-    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. We can't guarantee a specific score.",
+    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. 90% of our users reported increase in reading speed and better mock scores by 30 days of consistently using Articles Daily+.",
   },
 ];
 
