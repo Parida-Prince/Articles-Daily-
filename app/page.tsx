@@ -1,11 +1,47 @@
 ﻿"use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
+
+const GOLD = "#C9A84C";
+const CREAM = "#F5F0E8";
+const BLACK = "#0A0A0A";
+const CARD = "#111111";
+const BORDER = "#1e1e1e";
+const TELEGRAM_URL = "https://t.me/ArticlesDailyCATMBAVARCgroup";
+const INSTAGRAM_URL = "https://www.instagram.com/articlesdaily_cat";
+
+const NAV_LINKS = [
+  { label: "Features", href: "#features" },
+  { label: "Pricing", href: "#pricing" },
+  { label: "Reviews", href: "#testimonials" },
+  { label: "FAQ", href: "#faq" },
+  { label: "Feedback", href: "#feedback" },
+];
+
+const PLANS = [
+  { name: "Weekly", price: 29, days: 7, badge: "", note: "", archive: false },
+  { name: "Monthly", price: 49, days: 30, badge: "Most Popular", note: "", archive: false },
+  { name: "2 Months", price: 89, days: 60, badge: "", note: "", archive: true },
+  { name: "CAT 2027 Full-Year Pack", price: 399, days: 365, badge: "Best Value", note: "One-time payment. No auto-renewal.", archive: true },
+];
+
+const PLAN_FEATURES = [
+  "4 articles daily",
+  "Paragraph analysis",
+  "Author's tone",
+  "Word meanings",
+  "Passage conclusion",
+  "Live leaderboard",
+  "Scan Mode",
+  "Reading streak tracker",
+  "Genre insights",
+  "Mock score tracker",
+];
 
 const FAQS = [
   {
@@ -46,62 +82,152 @@ const FAQS = [
   },
   {
     q: "Will this improve my VARC score?",
-    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. 90% of our users reported increase in reading speed and better mock scores by 30 days of consistently using Articles Daily+.",
+    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. 90% of our premium subscribers reported an increase in reading speed and mock scores after 30 days of consistenly using Articles Daily+.",
   },
 ];
 
+const TESTIMONIALS = [
+  {
+    text: "I have converted MDI-G, IIM Shillong, BITSOM, XIMB, IIM Sambalpur, Cap calls, IIM Amritsar, IIFT-Kolkata. My initial love for reading proliferated due to the articles on Articles Daily+. They are a treasure hunt and truly challenge your intellect and understanding. Thank you Prince!",
+    name: "Richa",
+    tag: "MDI-G | IIM Shillong | IIFT Kolkata",
+  },
+  {
+    text: "This daily article changed everything for me. What started as a simple habit became the backbone of my VARC prep. I owe my 99 percentile in VARC to this one habit.",
+    name: "CAT Aspirant",
+    tag: "99 %ile VARC",
+  },
+  {
+    text: "I just wanted to say thanks for sharing such great articles on daily basis. The summary of every para is always useful. It's obvious you care about quality.",
+    name: "Articles Daily+ Subscriber",
+    tag: "Active Subscriber",
+  },
+];
+
+type Reader = { rank: number; name: string; vrs: number; subscribed: boolean };
+
 function getVRSTier(vrs: number) {
   if (vrs >= 1200) return { label: "MAESTRO", icon: "♛", color: "#FFD700" };
-  if (vrs >= 900) return { label: "SCHOLAR", icon: "✦", color: "#C9A84C" };
+  if (vrs >= 900) return { label: "SCHOLAR", icon: "✦", color: GOLD };
   if (vrs >= 600) return { label: "ANALYST", icon: "◈", color: "#A8C4D0" };
   if (vrs >= 300) return { label: "THINKER", icon: "◆", color: "#CD7F32" };
   return { label: "READER", icon: "○", color: "#888888" };
 }
 
-function getWeekStart(date: Date): string {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  return d.toISOString().split("T")[0];
+const cardStyle = {
+  background: CARD,
+  border: `1px solid ${BORDER}`,
+  borderRadius: "10px",
+  padding: "28px",
+} as const;
+
+const eyebrowStyle = {
+  color: GOLD,
+  fontSize: "0.75rem",
+  letterSpacing: "0.22em",
+  textTransform: "uppercase" as const,
+  marginBottom: "14px",
+  fontFamily: "sans-serif",
+};
+
+const sectionStyle = {
+  maxWidth: "1100px",
+  margin: "0 auto",
+  padding: "96px 40px",
+};
+
+function Eyebrow({ children }: { children: ReactNode }) {
+  return <p style={eyebrowStyle}>{children}</p>;
+}
+
+function SectionHead({ eyebrow, children, sub }: { eyebrow: string; children: ReactNode; sub?: string }) {
+  return (
+    <div style={{ textAlign: "center", marginBottom: "56px" }}>
+      <Eyebrow>{eyebrow}</Eyebrow>
+      <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", fontWeight: "normal", lineHeight: 1.15, margin: "0 0 16px" }}>
+        {children}
+      </h2>
+      {sub && <p style={{ opacity: 0.6, lineHeight: 1.6, margin: 0 }}>{sub}</p>}
+    </div>
+  );
+}
+
+function FeatureCard({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <div style={cardStyle}>
+      <h3 style={{ fontSize: "1.1rem", margin: "0 0 12px", color: GOLD, fontWeight: "normal" }}>{title}</h3>
+      <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>{text}</p>
+      {children}
+    </div>
+  );
 }
 
 export default function HomePage() {
-  const [user, setUser] = useState<any>(null);
-  const [topReaders, setTopReaders] = useState<any[]>([]);
+  const [loggedIn, setLoggedIn] = useState(false);
+  const [topReaders, setTopReaders] = useState<Reader[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setUser(data.session?.user ?? null));
-    loadTopReaders();
-  }, []);
+    supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session?.user));
 
-  const loadTopReaders = async () => {
-    const { data: users } = await supabase
+    supabase
       .from("users")
-      .select("id, display_name, vrs_score, is_subscribed")
+      .select("display_name, vrs_score, is_subscribed")
       .gt("vrs_score", 0)
       .order("vrs_score", { ascending: false })
-      .limit(3);
-    if (!users || users.length === 0) return;
-    const result = users.map((u, i) => ({
-      rank: i + 1,
-      name: u.display_name ?? "Reader",
-      vrs: u.vrs_score ?? 0,
-      subscribed: u.is_subscribed ?? false,
-      articles: null,
-    }));
-    setTopReaders(result);
-  };
+      .limit(3)
+      .then(({ data }) => {
+        if (!data || data.length === 0) return;
+        setTopReaders(
+          data.map((u, i) => ({
+            rank: i + 1,
+            name: u.display_name ?? "Reader",
+            vrs: u.vrs_score ?? 0,
+            subscribed: u.is_subscribed ?? false,
+          }))
+        );
+      });
+  }, []);
+
+  const authHref = loggedIn ? "/articles" : "/login";
+  const authLabel = loggedIn ? "My Articles" : "Login";
 
   return (
-    <main style={{ background: "#0A0A0A", color: "#F5F0E8", fontFamily: "'Georgia', serif", minHeight: "100vh" }}>
+    <main style={{ background: BLACK, color: CREAM, fontFamily: "Georgia, serif", minHeight: "100vh" }}>
       <style>{`
         * { box-sizing: border-box; }
         html { scroll-behavior: smooth; }
+        a { transition: opacity 0.2s ease; }
+        a:hover { opacity: 1 !important; }
+        .menu-btn { display: none; }
+        .mobile-menu { display: none; }
+        .mobile-cta { display: none; }
+        .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: bold; font-family: sans-serif; }
+        .pill-gold { background: rgba(201,168,76,0.15); color: #C9A84C; border: 1px solid rgba(201,168,76,0.3); }
+        .pill-green { background: rgba(90,158,90,0.15); color: #5a9e5a; border: 1px solid rgba(90,158,90,0.3); }
+        .pill-gray { background: #1a1a1a; color: #666; border: 1px solid #222; }
+        .source-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 9px; font-family: sans-serif; background: #1a1a1a; color: #555; border: 1px solid #222; white-space: nowrap; }
+        .text-line { height: 5px; border-radius: 3px; background: #1e1e1e; margin-bottom: 5px; }
+        .text-line-key { height: 5px; border-radius: 3px; background: rgba(201,168,76,0.45); margin-bottom: 5px; }
+        .lb-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #1a1a1a; font-family: sans-serif; }
+        .streak-day { width: 20px; height: 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: bold; font-family: sans-serif; }
+        .word-row { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #1a1a1a; font-family: sans-serif; }
+        .feature-preview { background: #0A0A0A; border: 1px solid #1e1e1e; border-radius: 8px; padding: 12px; margin-top: 18px; }
+        @media (min-width: 861px) {
+          .features-grid { grid-template-columns: repeat(3, 1fr) !important; }
+        }
+        @media (max-width: 860px) and (min-width: 641px) {
+          .features-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .pricing-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .testimonials-grid { grid-template-columns: repeat(2, 1fr) !important; }
+          .section-pad { padding: 72px 28px !important; }
+        }
         @media (max-width: 640px) {
           .nav-links { display: none !important; }
-          .hero-section { padding: 60px 20px 40px !important; }
-          .hero-h1 { font-size: 2.2rem !important; }
+          .menu-btn { display: block !important; }
+          .nav-inner { padding: 16px 20px !important; }
+          .hero-section { padding: 64px 20px 48px !important; }
+          .hero-h1 { font-size: 2.3rem !important; }
           .hero-p { font-size: 1rem !important; }
           .hero-buttons { flex-direction: column !important; align-items: stretch !important; }
           .hero-buttons a { text-align: center !important; }
@@ -113,126 +239,132 @@ export default function HomePage() {
           .community-buttons { flex-direction: column !important; align-items: stretch !important; }
           .community-buttons a { text-align: center !important; }
           .footer-inner { flex-direction: column !important; text-align: center !important; gap: 12px !important; }
-          .footer-links { justify-content: center !important; }
-          .section-pad { padding: 48px 20px !important; }
-          .nav-inner { padding: 16px 20px !important; }
+          .footer-links { justify-content: center !important; flex-wrap: wrap; }
+          .section-pad { padding: 56px 20px !important; }
+          .mobile-cta { display: flex !important; position: fixed; bottom: 0; left: 0; right: 0; z-index: 90; background: #0A0A0A; border-top: 1px solid #1e1e1e; padding: 12px 20px; justify-content: space-between; align-items: center; }
+          .mobile-menu { display: block !important; }
         }
-        @media (max-width: 860px) and (min-width: 641px) {
-          .features-grid { grid-template-columns: repeat(2, 1fr) !important; }
-          .pricing-grid { grid-template-columns: repeat(2, 1fr) !important; }
-          .testimonials-grid { grid-template-columns: repeat(2, 1fr) !important; }
-          .section-pad { padding: 60px 28px !important; }
+        @media (min-width: 641px) {
+          .mobile-menu { display: none !important; }
         }
-        .feature-preview {
-          background: #0A0A0A;
-          border: 1px solid #1e1e1e;
-          border-radius: 8px;
-          padding: 10px;
-          margin-top: 16px;
-        }
-        .pill {
-          display: inline-block;
-          padding: 2px 8px;
-          border-radius: 99px;
-          font-size: 10px;
-          font-weight: bold;
-          font-family: sans-serif;
-        }
-        .pill-gold { background: rgba(201,168,76,0.15); color: #C9A84C; border: 1px solid rgba(201,168,76,0.3); }
-        .pill-green { background: rgba(90,158,90,0.15); color: #5a9e5a; border: 1px solid rgba(90,158,90,0.3); }
-        .pill-gray { background: #1a1a1a; color: #666; border: 1px solid #222; }
-        .source-tag {
-          display: inline-block;
-          padding: 2px 8px;
-          border-radius: 4px;
-          font-size: 9px;
-          font-family: sans-serif;
-          background: #1a1a1a;
-          color: #555;
-          border: 1px solid #222;
-          white-space: nowrap;
-        }
-        .text-line { height: 5px; border-radius: 3px; background: #1e1e1e; margin-bottom: 5px; }
-        .text-line-key { height: 5px; border-radius: 3px; background: rgba(201,168,76,0.45); margin-bottom: 5px; }
-        .lb-row { display: flex; align-items: center; gap: 6px; padding: 4px 0; border-bottom: 1px solid #1a1a1a; font-family: sans-serif; }
-        .streak-day { width: 20px; height: 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: bold; font-family: sans-serif; }
-        .word-row { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #1a1a1a; font-family: sans-serif; }
       `}</style>
 
       {/* NAV */}
-      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "20px 40px", borderBottom: "1px solid #1a1a1a", position: "sticky", top: 0, background: "#0A0A0A", zIndex: 100 }} className="nav-inner">
+      <nav
+        className="nav-inner"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          padding: "18px 40px",
+          borderBottom: "1px solid #1a1a1a",
+          position: "sticky",
+          top: 0,
+          background: BLACK,
+          zIndex: 100,
+        }}
+      >
         <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-          <img src="/logo.png" alt="Articles Daily+" style={{ height: "36px", width: "36px", objectFit: "contain" }} />
-          <span style={{ color: "#C9A84C", fontWeight: "bold", fontSize: "1.1rem", letterSpacing: "0.05em" }}>Articles Daily+</span>
+          <img src="/logo.png" alt="Articles Daily+" style={{ height: "34px", width: "34px", objectFit: "contain" }} />
+          <span style={{ color: GOLD, fontWeight: "bold", fontSize: "1.05rem", letterSpacing: "0.05em" }}>Articles Daily+</span>
         </div>
-        <div style={{ display: "flex", gap: "24px", alignItems: "center" }} className="nav-links">
-          <a href="#features" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Features</a>
-          <a href="#pricing" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Pricing</a>
-          <a href="#testimonials" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Reviews</a>
-          <a href="#faq" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>FAQ</a>
-          <a href="#feedback" style={{ color: "#F5F0E8", opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>Feedback</a>
-          {user ? (
-            <a href="/articles" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "8px 20px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>My Articles</a>
-          ) : (
-            <a href="/login" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "8px 20px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>Login</a>
-          )}
+
+        <div className="nav-links" style={{ display: "flex", gap: "26px", alignItems: "center" }}>
+          {NAV_LINKS.map((l) => (
+            <a key={l.href} href={l.href} style={{ color: CREAM, opacity: 0.7, textDecoration: "none", fontSize: "0.9rem" }}>
+              {l.label}
+            </a>
+          ))}
+          <a href={authHref} style={{ background: GOLD, color: BLACK, padding: "8px 20px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>
+            {authLabel}
+          </a>
         </div>
-        <div style={{ display: "none" }} className="mobile-nav-btn">
-          {user ? (
-            <a href="/articles" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "8px 18px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>Read</a>
-          ) : (
-            <a href="/login" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "8px 18px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>Login</a>
-          )}
-        </div>
+
+        <button
+          className="menu-btn"
+          onClick={() => setMenuOpen((o) => !o)}
+          aria-label="Open menu"
+          aria-expanded={menuOpen}
+          style={{ background: "transparent", border: `1px solid ${GOLD}66`, color: GOLD, padding: "8px 14px", borderRadius: "4px", fontSize: "0.85rem", fontFamily: "sans-serif", cursor: "pointer" }}
+        >
+          {menuOpen ? "Close" : "Menu"}
+        </button>
       </nav>
-      <style>{`@media (max-width: 640px) { .mobile-nav-btn { display: block !important; } }`}</style>
+
+      {menuOpen && (
+        <div
+          className="mobile-menu"
+          style={{ position: "sticky", top: "70px", zIndex: 99, background: "#0d0d0d", borderBottom: `1px solid ${BORDER}`, padding: "8px 20px 16px" }}
+        >
+          {NAV_LINKS.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              onClick={() => setMenuOpen(false)}
+              style={{ display: "block", color: CREAM, opacity: 0.85, textDecoration: "none", fontSize: "1rem", padding: "12px 0", borderBottom: "1px solid #1a1a1a" }}
+            >
+              {l.label}
+            </a>
+          ))}
+          <a href={authHref} onClick={() => setMenuOpen(false)} style={{ display: "block", marginTop: "12px", background: GOLD, color: BLACK, padding: "12px", borderRadius: "4px", textAlign: "center", textDecoration: "none", fontWeight: "bold" }}>
+            {authLabel}
+          </a>
+        </div>
+      )}
 
       {/* HERO */}
-      <section style={{ maxWidth: "900px", margin: "0 auto", padding: "100px 40px 80px", textAlign: "center" }} className="hero-section">
-        <div style={{ display: "inline-block", background: "#1a1a1a", border: "1px solid #C9A84C33", color: "#C9A84C", padding: "6px 16px", borderRadius: "20px", fontSize: "0.8rem", letterSpacing: "0.15em", marginBottom: "32px" }}>
-          CAT &middot; MBA &middot; VARC Preparation
+      <section className="hero-section" style={{ maxWidth: "860px", margin: "0 auto", padding: "110px 40px 90px", textAlign: "center" }}>
+        <div style={{ display: "inline-block", background: "#1a1a1a", border: `1px solid ${GOLD}33`, color: GOLD, padding: "6px 16px", borderRadius: "20px", fontSize: "0.78rem", letterSpacing: "0.15em", marginBottom: "32px", fontFamily: "sans-serif" }}>
+          CAT &middot; MBA &middot; VARC PREPARATION
         </div>
-        <h1 style={{ fontSize: "clamp(2.2rem, 6vw, 4.5rem)", lineHeight: 1.1, marginBottom: "24px", fontWeight: "normal" }} className="hero-h1">
-          Most CAT aspirants read.<br /><em style={{ color: "#C9A84C" }}>Top scorers read differently.</em>
+        <h1 className="hero-h1" style={{ fontSize: "clamp(2.2rem, 6vw, 4.5rem)", lineHeight: 1.1, margin: "0 0 26px", fontWeight: "normal" }}>
+          Most CAT aspirants read.
+          <br />
+          <em style={{ color: GOLD }}>Top scorers read differently.</em>
         </h1>
-        <p style={{ fontSize: "1.1rem", opacity: 0.75, maxWidth: "600px", margin: "0 auto 48px", lineHeight: 1.7 }} className="hero-p">
-          4 CAT-level RC passages daily &mdash; para breakdown, author tone, word meanings and a daily inference challenge. The exact training your VARC score needs. <strong style={{ color: "#C9A84C" }}>Rs.1.6/day.</strong>
+        <p className="hero-p" style={{ fontSize: "1.1rem", opacity: 0.75, maxWidth: "600px", margin: "0 auto 44px", lineHeight: 1.7 }}>
+          Four CAT-level RC passages every day, with paragraph breakdowns, author tone, word meanings and a daily inference challenge.
+          From <strong style={{ color: GOLD }}>₹1.1/day</strong> on the Full-Year Pack.
         </p>
-        <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap", marginBottom: "20px" }} className="hero-buttons">
-          <a href="/articles" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "16px 36px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "1.05rem", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
+        <div className="hero-buttons" style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap", marginBottom: "20px" }}>
+          <a href="/articles" style={{ background: GOLD, color: BLACK, padding: "16px 36px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "1.05rem" }}>
             Read Today&apos;s Articles
           </a>
-          <a href="#pricing" style={{ border: "1px solid #C9A84C55", color: "#C9A84C", padding: "16px 32px", borderRadius: "4px", textDecoration: "none", fontSize: "1rem", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
-            Start Reading &mdash; Rs.29/week
+          <a href="#pricing" style={{ border: `1px solid ${GOLD}55`, color: GOLD, padding: "16px 32px", borderRadius: "4px", textDecoration: "none", fontSize: "1rem" }}>
+            See Plans from ₹29
           </a>
         </div>
-        <a href="https://t.me/ArticlesDailyCATMBAVARCgroup" target="_blank" rel="noreferrer" style={{ color: "#C9A84C", opacity: 0.6, fontSize: "0.9rem", textDecoration: "none" }}>
-          Free Telegram Group
+        <p style={{ fontSize: "0.82rem", opacity: 0.5, margin: "0 0 6px", fontFamily: "sans-serif" }}>
+          One article free every day · Secure payment via Razorpay · Card, UPI &amp; Netbanking
+        </p>
+        <a href={TELEGRAM_URL} target="_blank" rel="noreferrer" style={{ color: GOLD, opacity: 0.7, fontSize: "0.9rem", textDecoration: "none" }}>
+          Join the free Telegram group &rarr;
         </a>
-        <div style={{ display: "flex", gap: "32px", justifyContent: "center", marginTop: "72px", flexWrap: "wrap" }} className="stats-row">
-          {[["4", "Articles Daily"], ["5", "VRS Tiers"], ["Rs.29", "Starting Price"], ["7+", "Article Genres"]].map(([num, label]) => (
+
+        <div className="stats-row" style={{ display: "flex", gap: "40px", justifyContent: "center", marginTop: "72px", flexWrap: "wrap" }}>
+          {[
+            ["4", "Articles Daily"],
+            ["5", "VRS Tiers"],
+            ["₹29", "Starting Price"],
+            ["8", "Article Genres"],
+          ].map(([num, label]) => (
             <div key={label} style={{ textAlign: "center" }}>
-              <div style={{ fontSize: "2rem", fontWeight: "bold", color: "#C9A84C" }}>{num}</div>
-              <div style={{ fontSize: "0.8rem", opacity: 0.5, marginTop: "4px", letterSpacing: "0.1em" }}>{label}</div>
+              <div style={{ fontSize: "2rem", fontWeight: "bold", color: GOLD }}>{num}</div>
+              <div style={{ fontSize: "0.78rem", opacity: 0.5, marginTop: "4px", letterSpacing: "0.1em" }}>{label}</div>
             </div>
           ))}
         </div>
       </section>
 
       {/* FEATURES */}
-      <section id="features" style={{ maxWidth: "1100px", margin: "0 auto", padding: "80px 40px" }} className="section-pad">
-        <div style={{ textAlign: "center", marginBottom: "64px" }}>
-          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>What You Get</p>
-          <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Everything your VARC prep is <em style={{ color: "#C9A84C" }}>missing</em></h2>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }} className="features-grid">
-
-          {/* 1 - 4 Daily Articles */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>4 Daily Articles</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: "0 0 12px 0" }}>Handpicked from the world&apos;s best publications &mdash; CAT-difficulty passages, every single day.</p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", marginBottom: "4px" }}>
-              {["Aeon Essays", "The Guardian", "NYT", "The Atlantic", "WSJ", "Scientific American", "Smithsonian", "JSTOR"].map(s => (
+      <section id="features" style={{ ...sectionStyle, scrollMarginTop: "100px" }} className="section-pad">
+        <SectionHead eyebrow="What You Get">
+          Everything your VARC prep is <em style={{ color: GOLD }}>missing</em>
+        </SectionHead>
+        <div className="features-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
+          <FeatureCard title="4 Daily Articles" text="Handpicked from the world's best publications, with CAT-difficulty passages every day.">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "5px", marginTop: "14px" }}>
+              {["Aeon Essays", "The Guardian", "NYT", "The Atlantic", "WSJ", "Scientific American", "Smithsonian", "JSTOR"].map((s) => (
                 <span key={s} className="source-tag">{s}</span>
               ))}
             </div>
@@ -240,61 +372,54 @@ export default function HomePage() {
               {[
                 { free: true, genre: "Politics", w1: "88%", w2: "65%" },
                 { free: false, genre: "Science", w1: "75%", w2: "55%" },
-                { free: false, genre: "Philosophy", w1: "82%", w2: null },
+                { free: false, genre: "Philosophy", w1: "82%", w2: "" },
               ].map((a, i) => (
                 <div key={i} style={{ paddingBottom: "8px", marginBottom: "8px", borderBottom: i < 2 ? "1px solid #1a1a1a" : "none" }}>
                   <div style={{ display: "flex", gap: "6px", marginBottom: "5px" }}>
                     <span className={`pill ${a.free ? "pill-green" : "pill-gold"}`}>{a.free ? "FREE" : "PREMIUM"}</span>
                     <span className="pill pill-gray">{a.genre}</span>
                   </div>
-                  <div className="text-line" style={{ width: a.w1 }}></div>
-                  {a.w2 && <div className="text-line" style={{ width: a.w2 }}></div>}
+                  <div className="text-line" style={{ width: a.w1 }} />
+                  {a.w2 && <div className="text-line" style={{ width: a.w2 }} />}
                 </div>
               ))}
             </div>
-          </div>
+          </FeatureCard>
 
-          {/* 2 - Paragraph Analysis */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Paragraph Analysis</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>Every paragraph broken down to its main idea. Train your brain to extract structure fast &mdash; exactly what CAT&apos;s RC demands.</p>
+          <FeatureCard title="Paragraph Analysis" text="Every paragraph broken down to its main idea, so you learn to extract structure quickly.">
             <div className="feature-preview">
               {[
                 { label: "Para 1", idea: "Author sets up the tension between memory and convenience.", pct: "85%" },
                 { label: "Para 2", idea: "Neuroscience evidence challenges the optimism narrative.", pct: "65%" },
                 { label: "Para 3", idea: "A counterpoint is introduced but quickly dismantled.", pct: "50%" },
-              ].map((p, i) => (
-                <div key={i} style={{ marginBottom: "10px" }}>
-                  <span style={{ fontSize: "9px", color: "#C9A84C", fontFamily: "sans-serif", fontWeight: "bold" }}>{p.label}</span>
+              ].map((p) => (
+                <div key={p.label} style={{ marginBottom: "10px" }}>
+                  <span style={{ fontSize: "9px", color: GOLD, fontFamily: "sans-serif", fontWeight: "bold" }}>{p.label}</span>
                   <div style={{ fontSize: "9px", color: "#888", fontFamily: "sans-serif", lineHeight: 1.4, margin: "3px 0 5px" }}>{p.idea}</div>
                   <div style={{ height: "3px", borderRadius: "2px", background: "#1e1e1e" }}>
-                    <div style={{ height: "3px", borderRadius: "2px", background: "#C9A84C", width: p.pct }}></div>
+                    <div style={{ height: "3px", borderRadius: "2px", background: GOLD, width: p.pct }} />
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          </FeatureCard>
 
-          {/* 3 - Author Tone */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Author&apos;s Tone</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>Critical, satirical, wry, scientific &mdash; learn to identify tone instantly. A skill that unlocks an entire question type in CAT VARC.</p>
+          <FeatureCard title="Author&apos;s Tone" text="Critical, satirical, wry, scientific. Learn to identify tone quickly, a skill that unlocks a whole question type in CAT VARC.">
             <div className="feature-preview">
               <div style={{ display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.2)", borderRadius: "6px", padding: "8px 10px", marginBottom: "8px" }}>
-                <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: "#C9A84C", flexShrink: 0 }}></div>
+                <div style={{ width: "6px", height: "6px", borderRadius: "50%", background: GOLD, flexShrink: 0 }} />
                 <div>
-                  <div style={{ fontSize: "10px", color: "#C9A84C", fontFamily: "sans-serif", fontWeight: "bold", marginBottom: "3px" }}>Critical &middot; Satirical</div>
+                  <div style={{ fontSize: "10px", color: GOLD, fontFamily: "sans-serif", fontWeight: "bold", marginBottom: "3px" }}>Critical &middot; Satirical</div>
                   <div style={{ fontSize: "9px", color: "#888", fontFamily: "sans-serif", lineHeight: 1.4 }}>The author uses irony to undercut the optimism of techno-solutionists.</div>
                 </div>
               </div>
-              <div style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif", lineHeight: 1.5 }}>Key signals: &quot;apparently&quot;, &quot;we are told&quot;, rhetorical questions in para 3</div>
+              <div style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif", lineHeight: 1.5 }}>
+                Key signals: &quot;apparently&quot;, &quot;we are told&quot;, rhetorical questions in para 3
+              </div>
             </div>
-          </div>
+          </FeatureCard>
 
-          {/* 4 - Word Meanings */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Word Meanings</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>Difficult vocabulary decoded in context. Build your lexicon naturally through reading, not rote memorization.</p>
+          <FeatureCard title="Word Meanings" text="Difficult vocabulary decoded in context, so you build your vocabulary through reading.">
             <div className="feature-preview">
               {[
                 ["Epistemic", "relating to knowledge"],
@@ -303,45 +428,49 @@ export default function HomePage() {
                 ["Tendentious", "promoting a viewpoint"],
               ].map(([word, def]) => (
                 <div key={word} className="word-row">
-                  <span style={{ fontSize: "10px", fontWeight: "bold", color: "#C9A84C" }}>{word}</span>
+                  <span style={{ fontSize: "10px", fontWeight: "bold", color: GOLD }}>{word}</span>
                   <span style={{ fontSize: "9px", color: "#666", textAlign: "right", maxWidth: "110px", lineHeight: 1.3 }}>{def}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </FeatureCard>
 
-          {/* 5 - Reading Streak */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Reading Streak</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>Daily streaks that keep you accountable. Miss a day, lose your streak. Simple, powerful habit formation.</p>
+          <FeatureCard title="Reading Streak" text="A daily streak that keeps you consistent. Miss a day and the streak resets.">
             <div className="feature-preview">
               <div style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif", marginBottom: "8px" }}>This week</div>
               <div style={{ display: "flex", gap: "5px", marginBottom: "12px" }}>
                 {[
-                  { d: "M", done: true }, { d: "T", done: true }, { d: "W", done: true },
-                  { d: "T", done: true }, { d: "F", done: true },
-                  { d: "S", done: false, today: true }, { d: "S", done: false },
+                  { d: "M", done: true, today: false },
+                  { d: "T", done: true, today: false },
+                  { d: "W", done: true, today: false },
+                  { d: "T", done: true, today: false },
+                  { d: "F", done: true, today: false },
+                  { d: "S", done: false, today: true },
+                  { d: "S", done: false, today: false },
                 ].map(({ d, done, today }, idx) => (
-                  <div key={idx} className="streak-day" style={{
-                    background: done ? "#C9A84C" : today ? "rgba(201,168,76,0.1)" : "#1a1a1a",
-                    color: done ? "#000" : today ? "#C9A84C" : "#333",
-                    border: today ? "1px solid #C9A84C" : "1px solid transparent",
-                  }}>{d}</div>
+                  <div
+                    key={idx}
+                    className="streak-day"
+                    style={{
+                      background: done ? GOLD : today ? "rgba(201,168,76,0.1)" : "#1a1a1a",
+                      color: done ? "#000" : today ? GOLD : "#333",
+                      border: today ? `1px solid ${GOLD}` : "1px solid transparent",
+                    }}
+                  >
+                    {d}
+                  </div>
                 ))}
               </div>
               <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
-                <span style={{ fontSize: "28px", fontWeight: "bold", color: "#C9A84C" }}>12</span>
+                <span style={{ fontSize: "28px", fontWeight: "bold", color: GOLD }}>12</span>
                 <span style={{ fontSize: "11px", color: "#666", fontFamily: "sans-serif" }}>day streak</span>
               </div>
             </div>
-          </div>
+          </FeatureCard>
 
-          {/* 6 - Live Leaderboard */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Live Leaderboard</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>Compete on reading speed and inference accuracy with other CAT aspirants. See your rank and percentile after every article.</p>
+          <FeatureCard title="Live Leaderboard" text="Compare reading speed and inference accuracy with other CAT aspirants after every article.">
             <div className="feature-preview">
-              <div className="lb-row" style={{ borderBottom: "1px solid #1e1e1e" }}>
+              <div className="lb-row" style={{ borderBottom: `1px solid ${BORDER}` }}>
                 <span style={{ fontSize: "9px", color: "#444", width: "14px" }}>#</span>
                 <span style={{ fontSize: "9px", color: "#444", flex: 1 }}>Name</span>
                 <span style={{ fontSize: "9px", color: "#444" }}>Time</span>
@@ -352,175 +481,176 @@ export default function HomePage() {
                 { rank: "2", name: "You", time: "4:10", correct: true, you: true },
                 { rank: "3", name: "Arjun M.", time: "4:55", correct: false, you: false },
               ].map((row) => (
-                <div key={row.rank} className="lb-row" style={{ background: row.you ? "rgba(201,168,76,0.07)" : "transparent", borderRadius: row.you ? "4px" : "0", padding: row.you ? "4px 4px" : "4px 0" }}>
-                  <span style={{ fontSize: "9px", color: row.you ? "#C9A84C" : "#555", width: "14px", fontWeight: row.you ? "bold" : "normal" }}>{row.rank}</span>
-                  <span style={{ fontSize: "10px", color: row.you ? "#C9A84C" : "#aaa", flex: 1, fontWeight: row.you ? "bold" : "normal" }}>{row.name}</span>
-                  <span style={{ fontSize: "9px", color: row.you ? "#C9A84C" : "#555" }}>{row.time}</span>
+                <div
+                  key={row.rank}
+                  className="lb-row"
+                  style={{ background: row.you ? "rgba(201,168,76,0.07)" : "transparent", borderRadius: row.you ? "4px" : "0", padding: row.you ? "4px" : "4px 0" }}
+                >
+                  <span style={{ fontSize: "9px", color: row.you ? GOLD : "#555", width: "14px", fontWeight: row.you ? "bold" : "normal" }}>{row.rank}</span>
+                  <span style={{ fontSize: "10px", color: row.you ? GOLD : "#aaa", flex: 1, fontWeight: row.you ? "bold" : "normal" }}>{row.name}</span>
+                  <span style={{ fontSize: "9px", color: row.you ? GOLD : "#555" }}>{row.time}</span>
                   <span style={{ fontSize: "9px", width: "16px", textAlign: "center", color: row.correct ? "#5a9e5a" : "#9e5a5a" }}>{row.correct ? "ok" : "no"}</span>
                 </div>
               ))}
             </div>
-          </div>
+          </FeatureCard>
 
-          {/* 7 - Scan Mode */}
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <h3 style={{ fontSize: "1.1rem", marginBottom: "12px", color: "#C9A84C" }}>Scan Mode</h3>
-            <p style={{ opacity: 0.65, lineHeight: 1.65, fontSize: "0.95rem", margin: 0 }}>2&ndash;3 key sentences in every paragraph &mdash; highlighted so you grasp the passage structure in under a minute.</p>
+          <FeatureCard title="Scan Mode" text="Two or three key sentences in every paragraph are highlighted, so you grasp the structure in under a minute.">
             <div className="feature-preview">
               <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(201,168,76,0.1)", border: "1px solid rgba(201,168,76,0.3)", borderRadius: "99px", padding: "2px 10px", marginBottom: "10px" }}>
-                <span style={{ fontSize: "9px", color: "#C9A84C", fontFamily: "sans-serif", fontWeight: "bold" }}>SCAN ON</span>
+                <span style={{ fontSize: "9px", color: GOLD, fontFamily: "sans-serif", fontWeight: "bold" }}>SCAN ON</span>
               </div>
               <div style={{ marginBottom: "8px" }}>
-                <div className="text-line" style={{ width: "100%" }}></div>
-                <div className="text-line-key" style={{ width: "95%" }}></div>
-                <div className="text-line" style={{ width: "80%" }}></div>
-                <div className="text-line" style={{ width: "88%" }}></div>
-                <div className="text-line-key" style={{ width: "72%" }}></div>
+                <div className="text-line" style={{ width: "100%" }} />
+                <div className="text-line-key" style={{ width: "95%" }} />
+                <div className="text-line" style={{ width: "80%" }} />
+                <div className="text-line" style={{ width: "88%" }} />
+                <div className="text-line-key" style={{ width: "72%" }} />
               </div>
               <div style={{ marginBottom: "8px" }}>
-                <div className="text-line" style={{ width: "92%" }}></div>
-                <div className="text-line-key" style={{ width: "100%" }}></div>
-                <div className="text-line" style={{ width: "60%" }}></div>
-              </div>
-              <div style={{ marginBottom: "8px" }}>
-                <div className="text-line-key" style={{ width: "96%" }}></div>
-                <div className="text-line" style={{ width: "78%" }}></div>
-                <div className="text-line-key" style={{ width: "65%" }}></div>
+                <div className="text-line" style={{ width: "92%" }} />
+                <div className="text-line-key" style={{ width: "100%" }} />
+                <div className="text-line" style={{ width: "60%" }} />
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: "10px", paddingTop: "8px", borderTop: "1px solid #1a1a1a" }}>
                 <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                  <div style={{ width: "10px", height: "4px", borderRadius: "2px", background: "rgba(201,168,76,0.45)" }}></div>
+                  <div style={{ width: "10px", height: "4px", borderRadius: "2px", background: "rgba(201,168,76,0.45)" }} />
                   <span style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif" }}>Key sentence</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                  <div style={{ width: "10px", height: "4px", borderRadius: "2px", background: "#1e1e1e" }}></div>
+                  <div style={{ width: "10px", height: "4px", borderRadius: "2px", background: "#1e1e1e" }} />
                   <span style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif" }}>Supporting text</span>
                 </div>
               </div>
             </div>
-          </div>
-
+          </FeatureCard>
         </div>
       </section>
 
       {/* FREE VS PREMIUM */}
-      <section style={{ maxWidth: "1100px", margin: "0 auto", padding: "80px 40px" }} className="section-pad">
-        <div style={{ textAlign: "center", marginBottom: "64px" }}>
-          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Free vs Premium</p>
-          <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>See the <em style={{ color: "#C9A84C" }}>difference</em></h2>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "20px" }} className="compare-grid">
-          <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-            <div style={{ color: "#888", fontSize: "0.8rem", letterSpacing: "0.15em", marginBottom: "20px" }}>FREE ACCESS</div>
-            <p style={{ lineHeight: 1.7, opacity: 0.65, fontSize: "0.95rem", marginBottom: "24px" }}>Memory, it appears, is a fragile faculty, susceptible to the erosions of convenience...</p>
-            <div style={{ background: "#0A0A0A", border: "1px dashed #333", borderRadius: "6px", padding: "16px", color: "#555", fontSize: "0.85rem" }}>Analysis locked &mdash; subscribe to unlock</div>
+      <section style={sectionStyle} className="section-pad">
+        <SectionHead eyebrow="Free vs Premium">
+          See the <em style={{ color: GOLD }}>difference</em>
+        </SectionHead>
+        <div className="compare-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
+          <div style={cardStyle}>
+            <div style={{ color: "#888", fontSize: "0.78rem", letterSpacing: "0.15em", marginBottom: "20px", fontFamily: "sans-serif" }}>FREE ACCESS</div>
+            <p style={{ lineHeight: 1.7, opacity: 0.65, fontSize: "0.95rem", marginBottom: "24px" }}>
+              Memory, it appears, is a fragile faculty, susceptible to the erosions of convenience...
+            </p>
+            <div style={{ background: BLACK, border: "1px dashed #333", borderRadius: "6px", padding: "16px", color: "#666", fontSize: "0.85rem", fontFamily: "sans-serif" }}>
+              Analysis locked &mdash; subscribe to unlock
+            </div>
           </div>
-          <div style={{ background: "#111", border: "1px solid #C9A84C44", borderRadius: "8px", padding: "28px" }}>
-            <div style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.15em", marginBottom: "20px" }}>PREMIUM ACCESS</div>
-            <p style={{ lineHeight: 1.7, opacity: 0.8, fontSize: "0.95rem", marginBottom: "24px" }}>Memory, it appears, is a fragile faculty, susceptible to the erosions of convenience...</p>
-            <div style={{ background: "#C9A84C11", border: "1px solid #C9A84C33", borderRadius: "6px", padding: "16px", marginBottom: "12px" }}>
-              <div style={{ color: "#C9A84C", fontSize: "0.75rem", marginBottom: "6px" }}>PARAGRAPH MAIN IDEA</div>
+          <div style={{ ...cardStyle, border: `1px solid ${GOLD}44` }}>
+            <div style={{ color: GOLD, fontSize: "0.78rem", letterSpacing: "0.15em", marginBottom: "20px", fontFamily: "sans-serif" }}>PREMIUM ACCESS</div>
+            <p style={{ lineHeight: 1.7, opacity: 0.8, fontSize: "0.95rem", marginBottom: "24px" }}>
+              Memory, it appears, is a fragile faculty, susceptible to the erosions of convenience...
+            </p>
+            <div style={{ background: `${GOLD}11`, border: `1px solid ${GOLD}33`, borderRadius: "6px", padding: "16px", marginBottom: "14px" }}>
+              <div style={{ color: GOLD, fontSize: "0.75rem", marginBottom: "6px", fontFamily: "sans-serif" }}>PARAGRAPH MAIN IDEA</div>
               <div style={{ fontSize: "0.9rem", opacity: 0.85 }}>The Washington Post seems to have forgotten its strong stance on a major issue.</div>
             </div>
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-              <span style={{ background: "#C9A84C22", color: "#C9A84C", padding: "4px 12px", borderRadius: "20px", fontSize: "0.8rem" }}>Tone: Critical</span>
-              <span style={{ background: "#C9A84C22", color: "#C9A84C", padding: "4px 12px", borderRadius: "20px", fontSize: "0.8rem" }}>Genre: Politics</span>
-            </div>
-          </div>
-          <div style={{ background: "#111", border: "1px solid #C9A84C44", borderRadius: "8px", padding: "28px" }}>
-            <div style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.15em", marginBottom: "20px" }}>SCAN MODE</div>
-            <p style={{ lineHeight: 1.7, opacity: 0.8, fontSize: "0.95rem", marginBottom: "16px" }}>Memory, it appears, is a fragile faculty, susceptible to the erosions of convenience...</p>
-            <div style={{ display: "inline-flex", alignItems: "center", gap: "5px", background: "rgba(201,168,76,0.1)", border: "1px solid rgba(201,168,76,0.3)", borderRadius: "99px", padding: "2px 10px", marginBottom: "12px" }}>
-              <span style={{ fontSize: "9px", color: "#C9A84C", fontFamily: "sans-serif", fontWeight: "bold" }}>SCAN ON</span>
-            </div>
-            <div style={{ marginBottom: "6px" }}>
-              <div className="text-line" style={{ width: "100%" }}></div>
-              <div className="text-line-key" style={{ width: "90%" }}></div>
-              <div className="text-line" style={{ width: "75%" }}></div>
-              <div className="text-line-key" style={{ width: "95%" }}></div>
-              <div className="text-line" style={{ width: "60%" }}></div>
-              <div className="text-line-key" style={{ width: "85%" }}></div>
-              <div className="text-line" style={{ width: "70%" }}></div>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", paddingTop: "8px", borderTop: "1px solid #1a1a1a" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                <div style={{ width: "10px", height: "4px", borderRadius: "2px", background: "rgba(201,168,76,0.45)" }}></div>
-                <span style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif" }}>Key sentence</span>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                <div style={{ width: "10px", height: "4px", borderRadius: "2px", background: "#1e1e1e" }}></div>
-                <span style={{ fontSize: "9px", color: "#555", fontFamily: "sans-serif" }}>Supporting text</span>
-              </div>
+              <span style={{ background: `${GOLD}22`, color: GOLD, padding: "4px 12px", borderRadius: "20px", fontSize: "0.8rem" }}>Tone: Critical</span>
+              <span style={{ background: `${GOLD}22`, color: GOLD, padding: "4px 12px", borderRadius: "20px", fontSize: "0.8rem" }}>Genre: Politics</span>
             </div>
           </div>
         </div>
       </section>
 
       {/* PRICING */}
-      <section id="pricing" style={{ maxWidth: "1100px", margin: "0 auto", padding: "80px 40px" }} className="section-pad">
-        <div style={{ textAlign: "center", marginBottom: "64px" }}>
-          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Plans</p>
-          <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Your CAT rank is built <em style={{ color: "#C9A84C" }}>one article at a time</em></h2>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "20px" }} className="pricing-grid">
-          {[
-            { name: "Weekly", price: "Rs.29", duration: "7 days", badge: null, note: null, archive: false },
-            { name: "Monthly", price: "Rs.49", duration: "30 days", badge: "Most Popular", note: null, archive: false },
-            { name: "2 Months", price: "Rs.89", duration: "60 days", badge: null, note: null, archive: true },
-            { name: "CAT 2027 Full-Year Pack", price: "Rs.399", duration: "365 days", badge: "Best Value", note: "One-time payment. No auto-renewal.", archive: true },
-          ].map(plan => (
-            <div key={plan.name} style={{ background: plan.badge === "Most Popular" ? "#111" : "#0d0d0d", border: plan.badge === "Most Popular" ? "1px solid #C9A84C" : "1px solid #1e1e1e", borderRadius: "8px", padding: "28px", position: "relative", textAlign: "center" }}>
-              {plan.badge && <div style={{ position: "absolute", top: "-12px", left: "50%", transform: "translateX(-50%)", background: "#C9A84C", color: "#0A0A0A", padding: "4px 14px", borderRadius: "20px", fontSize: "0.75rem", fontWeight: "bold", whiteSpace: "nowrap" }}>{plan.badge}</div>}
-              <div style={{ fontSize: "1.1rem", marginBottom: "8px", opacity: 0.7 }}>{plan.name}</div>
-              <div style={{ fontSize: "2.5rem", fontWeight: "bold", color: "#C9A84C", marginBottom: "4px" }}>{plan.price}</div>
-              <div style={{ opacity: 0.5, fontSize: "0.85rem", marginBottom: plan.note ? "6px" : "28px" }}>{plan.duration}</div>
-              {plan.note && <div style={{ opacity: 0.45, fontSize: "0.75rem", marginBottom: "28px" }}>{plan.note}</div>}
-              <ul style={{ listStyle: "none", padding: 0, margin: "0 0 28px", textAlign: "left" }}>
-                {["4 articles daily", "Paragraph analysis", "Author's tone", "Word meanings", "Passage conclusion", "Live leaderboard", "Scan Mode", "Reading streak tracker", "Genre insights", "Mock score tracker"].map(f => (
-                  <li key={f} style={{ padding: "5px 0", fontSize: "0.88rem", opacity: 0.75, display: "flex", alignItems: "center", gap: "8px" }}>
-                    <span style={{ color: "#C9A84C" }}>+</span> {f}
-                  </li>
-                ))}
-                {plan.archive && (
-                  <>
-                    <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: "6px" }}>
-                      <span style={{ color: "#C9A84C" }}>&#9733;</span>
-                      <span style={{ color: "#C9A84C", fontWeight: "600" }}>Past Articles Archive</span>
-                    </li>
-                    <li style={{ padding: "7px 10px", marginTop: "8px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: "rgba(201,168,76,0.08)", border: "1px solid rgba(201,168,76,0.25)", borderRadius: "6px" }}>
-                      <span style={{ color: "#C9A84C" }}>&#9733;</span>
-                      <span style={{ color: "#C9A84C", fontWeight: "600" }}>Genre Filter</span>
-                    </li>
-                  </>
+      <section id="pricing" style={{ ...sectionStyle, scrollMarginTop: "100px" }} className="section-pad">
+        <SectionHead eyebrow="Plans">
+          Your CAT rank is built <em style={{ color: GOLD }}>one article at a time</em>
+        </SectionHead>
+        <div className="pricing-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "20px", alignItems: "stretch" }}>
+          {PLANS.map((plan) => {
+            const highlighted = plan.badge === "Most Popular";
+            const perDay = (plan.price / plan.days).toFixed(1);
+            return (
+              <div
+                key={plan.name}
+                style={{
+                  background: highlighted ? CARD : "#0d0d0d",
+                  border: highlighted ? `1px solid ${GOLD}` : `1px solid ${BORDER}`,
+                  borderRadius: "10px",
+                  padding: "32px 26px 28px",
+                  position: "relative",
+                  textAlign: "center",
+                  display: "flex",
+                  flexDirection: "column",
+                }}
+              >
+                {plan.badge && (
+                  <div style={{ position: "absolute", top: "-12px", left: "50%", transform: "translateX(-50%)", background: GOLD, color: BLACK, padding: "4px 14px", borderRadius: "20px", fontSize: "0.72rem", fontWeight: "bold", whiteSpace: "nowrap", fontFamily: "sans-serif" }}>
+                    {plan.badge}
+                  </div>
                 )}
-              </ul>
-              <a href="/subscribe" style={{ display: "block", background: plan.badge === "Most Popular" ? "#C9A84C" : "transparent", color: plan.badge === "Most Popular" ? "#0A0A0A" : "#C9A84C", border: "1px solid #C9A84C", padding: "13px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.95rem" }}>
-                Subscribe Now
-              </a>
-            </div>
-          ))}
+                <div style={{ fontSize: "1rem", marginBottom: "10px", opacity: 0.75 }}>{plan.name}</div>
+                <div style={{ fontSize: "2.6rem", fontWeight: "bold", color: GOLD, lineHeight: 1 }}>₹{plan.price}</div>
+                <div style={{ opacity: 0.5, fontSize: "0.85rem", margin: "8px 0 4px", fontFamily: "sans-serif" }}>{plan.days} days</div>
+                <div style={{ opacity: 0.6, fontSize: "0.8rem", marginBottom: plan.note ? "6px" : "24px", fontFamily: "sans-serif" }}>
+                  ₹{perDay} per day
+                </div>
+                {plan.note && <div style={{ opacity: 0.45, fontSize: "0.75rem", marginBottom: "24px", fontFamily: "sans-serif" }}>{plan.note}</div>}
+
+                <ul style={{ listStyle: "none", padding: 0, margin: "0 0 28px", textAlign: "left", flex: 1 }}>
+                  {PLAN_FEATURES.map((f) => (
+                    <li key={f} style={{ padding: "5px 0", fontSize: "0.88rem", opacity: 0.8, display: "flex", alignItems: "center", gap: "8px" }}>
+                      <span style={{ color: GOLD }}>+</span> {f}
+                    </li>
+                  ))}
+                  {plan.archive && (
+                    <>
+                      <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: `${GOLD}14`, border: `1px solid ${GOLD}40`, borderRadius: "6px" }}>
+                        <span style={{ color: GOLD }}>&#9733;</span>
+                        <span style={{ color: GOLD, fontWeight: 600 }}>Past Articles Archive</span>
+                      </li>
+                      <li style={{ padding: "7px 10px", marginTop: "8px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: `${GOLD}14`, border: `1px solid ${GOLD}40`, borderRadius: "6px" }}>
+                        <span style={{ color: GOLD }}>&#9733;</span>
+                        <span style={{ color: GOLD, fontWeight: 600 }}>Genre Filter</span>
+                      </li>
+                    </>
+                  )}
+                </ul>
+
+                <a
+                  href="/subscribe"
+                  style={{
+                    display: "block",
+                    background: highlighted ? GOLD : "transparent",
+                    color: highlighted ? BLACK : GOLD,
+                    border: `1px solid ${GOLD}`,
+                    padding: "13px",
+                    borderRadius: "4px",
+                    textDecoration: "none",
+                    fontWeight: "bold",
+                    fontSize: "0.95rem",
+                  }}
+                >
+                  Subscribe Now
+                </a>
+              </div>
+            );
+          })}
         </div>
-        <p style={{ textAlign: "center", marginTop: "24px", opacity: 0.45, fontSize: "0.85rem", padding: "0 20px" }}>
+        <p style={{ textAlign: "center", marginTop: "28px", opacity: 0.5, fontSize: "0.85rem", padding: "0 20px", fontFamily: "sans-serif" }}>
           Secure payment via Razorpay &middot; Card, UPI &amp; Netbanking accepted &middot; Instant access after payment
         </p>
       </section>
 
       {/* TESTIMONIALS */}
-      <section id="testimonials" style={{ maxWidth: "1000px", margin: "0 auto", padding: "80px 40px" }} className="section-pad">
-        <div style={{ textAlign: "center", marginBottom: "64px" }}>
-          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>What Aspirants Say</p>
-          <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Words from the <em style={{ color: "#C9A84C" }}>community</em></h2>
-        </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }} className="testimonials-grid">
-          {[
-            { text: "I have converted MDI-G, IIM Shillong, BITSOM, XIMB, IIM Sambalpur, Cap calls, IIM Amritsar, IIFT-Kolkata. My initial love for reading proliferated due to the articles on Articles Daily+. They are a treasure hunt and truly challenge your intellect and understanding. Thank you Prince!", name: "Richa", tag: "MDI-G | IIM Shillong | IIFT Kolkata" },
-            { text: "This daily article changed everything for me. What started as a simple habit became the backbone of my VARC prep. I owe my 99 percentile in VARC to this one habit.", name: "CAT Aspirant", tag: "99 %ile VARC" },
-            { text: "I just wanted to say thanks for sharing such great articles on daily basis. The summary of every para is always useful. It's obvious you care about quality.", name: "Articles Daily+ Subscriber", tag: "Active Subscriber" },
-          ].map(t => (
-            <div key={t.name} style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "28px" }}>
-              <p style={{ lineHeight: 1.7, opacity: 0.75, marginBottom: "24px", fontSize: "0.95rem" }}>&quot;{t.text}&quot;</p>
+      <section id="testimonials" style={{ ...sectionStyle, maxWidth: "1000px", scrollMarginTop: "100px" }} className="section-pad">
+        <SectionHead eyebrow="What Aspirants Say">
+          Words from the <em style={{ color: GOLD }}>community</em>
+        </SectionHead>
+        <div className="testimonials-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
+          {TESTIMONIALS.map((t) => (
+            <div key={t.name} style={cardStyle}>
+              <p style={{ lineHeight: 1.7, opacity: 0.75, marginBottom: "24px", fontSize: "0.95rem", marginTop: 0 }}>&quot;{t.text}&quot;</p>
               <div style={{ fontWeight: "bold", fontSize: "0.9rem" }}>{t.name}</div>
-              <div style={{ color: "#C9A84C", fontSize: "0.8rem", marginTop: "4px" }}>{t.tag}</div>
+              <div style={{ color: GOLD, fontSize: "0.8rem", marginTop: "4px" }}>{t.tag}</div>
             </div>
           ))}
         </div>
@@ -528,43 +658,42 @@ export default function HomePage() {
 
       {/* TOP READERS */}
       {topReaders.length > 0 && (
-        <section style={{ maxWidth: "600px", margin: "0 auto", padding: "20px 40px 80px" }} className="section-pad">
-          <div style={{ textAlign: "center", marginBottom: "32px" }}>
-            <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "12px" }}>VARC Readiness Score</p>
-            <h2 style={{ fontSize: "clamp(1.6rem, 4vw, 2.2rem)", fontWeight: "normal", marginBottom: "8px" }}>Top <em style={{ color: "#C9A84C" }}>Readers</em></h2>
-            <p style={{ opacity: 0.45, fontSize: "0.85rem", lineHeight: 1.6 }}>Real aspirants. Real progress. Updated live.</p>
-          </div>
-          <div style={{ background: "#111", border: "1px solid #C9A84C33", borderRadius: "10px", overflow: "hidden" }}>
+        <section style={{ maxWidth: "600px", margin: "0 auto", padding: "0 40px 96px" }} className="section-pad">
+          <SectionHead eyebrow="VARC Readiness Score" sub="Real aspirants. Real progress. Updated live.">
+            Top <em style={{ color: GOLD }}>Readers</em>
+          </SectionHead>
+          <div style={{ background: CARD, border: `1px solid ${GOLD}33`, borderRadius: "10px", overflow: "hidden" }}>
             {topReaders.map((reader, i) => {
               const tier = getVRSTier(reader.vrs);
               const medalColors = ["#FFD700", "#C0C0C0", "#CD7F32"];
               return (
-                <div key={i} style={{
-                  display: "flex", alignItems: "center", gap: "16px",
-                  padding: "18px 24px",
-                  borderBottom: i < topReaders.length - 1 ? "1px solid #1a1a1a" : "none",
-                  background: i === 0 ? "rgba(201,168,76,0.05)" : "transparent",
-                }}>
-                  <div style={{ fontSize: "1.1rem", fontWeight: "700", color: medalColors[i], minWidth: "28px", fontFamily: "sans-serif" }}>
-                    #{i + 1}
-                  </div>
+                <div
+                  key={reader.rank}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "16px",
+                    padding: "18px 24px",
+                    borderBottom: i < topReaders.length - 1 ? "1px solid #1a1a1a" : "none",
+                    background: i === 0 ? `${GOLD}0d` : "transparent",
+                  }}
+                >
+                  <div style={{ fontSize: "1.1rem", fontWeight: 700, color: medalColors[i], minWidth: "28px", fontFamily: "sans-serif" }}>#{reader.rank}</div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                      <span style={{ fontSize: "0.95rem", fontWeight: "600", color: "#F5F0E8", fontFamily: "sans-serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <span style={{ fontSize: "0.95rem", fontWeight: 600, color: CREAM, fontFamily: "sans-serif", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {reader.name}
                       </span>
                       {reader.subscribed && (
                         <span style={{ color: tier.color, fontSize: "0.85rem", flexShrink: 0 }} title={tier.label}>{tier.icon}</span>
                       )}
                     </div>
-                    <div style={{ fontSize: "0.75rem", color: "#555", fontFamily: "sans-serif", marginTop: "2px" }}>
-                      VARC Readiness Score
-                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "#555", fontFamily: "sans-serif", marginTop: "2px" }}>VARC Readiness Score</div>
                   </div>
                   {reader.subscribed && reader.vrs > 0 && (
                     <div style={{ textAlign: "right", flexShrink: 0 }}>
-                      <div style={{ fontSize: "0.72rem", color: tier.color, fontFamily: "sans-serif", fontWeight: "600", letterSpacing: "0.05em" }}>{tier.label}</div>
-                      <div style={{ fontSize: "1rem", fontWeight: "700", color: "#C9A84C", fontFamily: "sans-serif" }}>{reader.vrs}</div>
+                      <div style={{ fontSize: "0.72rem", color: tier.color, fontFamily: "sans-serif", fontWeight: 600, letterSpacing: "0.05em" }}>{tier.label}</div>
+                      <div style={{ fontSize: "1rem", fontWeight: 700, color: GOLD, fontFamily: "sans-serif" }}>{reader.vrs}</div>
                     </div>
                   )}
                 </div>
@@ -572,89 +701,89 @@ export default function HomePage() {
             })}
           </div>
           <div style={{ textAlign: "center", marginTop: "20px" }}>
-            <a href="/login" style={{ display: "inline-block", background: "transparent", border: "1px solid #C9A84C55", color: "#C9A84C", padding: "10px 28px", borderRadius: "4px", textDecoration: "none", fontSize: "0.85rem", fontFamily: "sans-serif" }}>
+            <a href="/login" style={{ display: "inline-block", border: `1px solid ${GOLD}55`, color: GOLD, padding: "10px 28px", borderRadius: "4px", textDecoration: "none", fontSize: "0.85rem", fontFamily: "sans-serif" }}>
               Build your VRS &rarr;
             </a>
           </div>
         </section>
       )}
 
-      {/* VRS EXPLAINER */}
-      <section style={{ maxWidth: "600px", margin: "0 auto", padding: "0 40px 80px" }} className="section-pad">
-        <div style={{ textAlign: "center", marginBottom: "32px" }}>
-          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "12px" }}>VARC Readiness Score</p>
-          <h2 style={{ fontSize: "clamp(1.4rem, 3vw, 1.9rem)", fontWeight: "normal", marginBottom: "8px" }}>How is <em style={{ color: "#C9A84C" }}>VRS Calculated?</em></h2>
-          <p style={{ opacity: 0.45, fontSize: "0.85rem", lineHeight: 1.6 }}>Every article you read moves your score forward. Here&apos;s how.</p>
-        </div>
-        <div style={{ background: "#111", border: "1px solid #C9A84C22", borderRadius: "10px", padding: "24px", marginBottom: "20px" }}>
-          <p style={{ color: "#888", fontSize: "0.8rem", fontFamily: "sans-serif", lineHeight: 1.7, marginBottom: "16px", textAlign: "center" }}>
-            VRS = <span style={{ color: "#C9A84C", fontWeight: "600" }}>Accuracy Points</span> + <span style={{ color: "#C9A84C", fontWeight: "600" }}>Volume Points</span> + <span style={{ color: "#C9A84C", fontWeight: "600" }}>Speed Bonus</span> (capped at 100)
-          </p>
-          <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "20px" }}>
-            {[
-              { label: "Correct Inference", value: "60 pts × Difficulty Multiplier" },
-              { label: "Wrong Inference", value: "0 pts" },
-              { label: "Every Article Read", value: "+8 Volume pts" },
-              { label: "Read Faster Than Estimated", value: "+5 Speed pts (max 100)" },
-            ].map(r => (
-              <div key={r.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: "#0d0d0d", borderRadius: "4px" }}>
-                <span style={{ fontSize: "0.78rem", color: "#888", fontFamily: "sans-serif" }}>{r.label}</span>
-                <span style={{ fontSize: "0.78rem", color: "#C9A84C", fontWeight: "600", fontFamily: "sans-serif" }}>{r.value}</span>
-              </div>
-            ))}
+      {/* VRS EXPLAINER (collapsed by default) */}
+      <section style={{ maxWidth: "640px", margin: "0 auto", padding: "0 40px 96px" }} className="section-pad">
+        <details style={{ ...cardStyle, padding: "20px 24px" }}>
+          <summary style={{ cursor: "pointer", color: CREAM, fontSize: "1rem", listStyle: "none" }}>
+            How is your VARC Readiness Score (VRS) calculated? <span style={{ color: GOLD }}>+</span>
+          </summary>
+          <div style={{ marginTop: "20px" }}>
+            <p style={{ color: "#888", fontSize: "0.8rem", fontFamily: "sans-serif", lineHeight: 1.7, marginBottom: "16px", textAlign: "center" }}>
+              VRS = <span style={{ color: GOLD, fontWeight: 600 }}>Accuracy Points</span> + <span style={{ color: GOLD, fontWeight: 600 }}>Volume Points</span> + <span style={{ color: GOLD, fontWeight: 600 }}>Speed Bonus</span> (capped at 100)
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "20px" }}>
+              {[
+                { label: "Correct Inference", value: "60 pts × Difficulty Multiplier" },
+                { label: "Wrong Inference", value: "0 pts" },
+                { label: "Every Article Read", value: "+8 Volume pts" },
+                { label: "Read Faster Than Estimated", value: "+5 Speed pts (max 100)" },
+              ].map((r) => (
+                <div key={r.label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", background: BLACK, borderRadius: "4px", gap: "12px" }}>
+                  <span style={{ fontSize: "0.78rem", color: "#888", fontFamily: "sans-serif" }}>{r.label}</span>
+                  <span style={{ fontSize: "0.78rem", color: GOLD, fontWeight: 600, fontFamily: "sans-serif", textAlign: "right" }}>{r.value}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{ color: GOLD, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.12em", marginBottom: "10px", fontFamily: "sans-serif" }}>DIFFICULTY MULTIPLIER</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", marginBottom: "20px" }}>
+              {[
+                { d: "Easy", m: "×0.8", c: "#5a9e5a" },
+                { d: "Moderate", m: "×1.0", c: GOLD },
+                { d: "Difficult", m: "×1.25", c: "#d4884a" },
+                { d: "Very Difficult", m: "×1.5", c: "#c04a4a" },
+              ].map((r) => (
+                <div key={r.d} style={{ display: "flex", justifyContent: "space-between", padding: "7px 12px", background: BLACK, borderRadius: "4px" }}>
+                  <span style={{ fontSize: "0.75rem", color: "#888", fontFamily: "sans-serif" }}>{r.d}</span>
+                  <span style={{ fontSize: "0.75rem", fontWeight: 700, color: r.c, fontFamily: "sans-serif" }}>{r.m}</span>
+                </div>
+              ))}
+            </div>
+            <div style={{ color: GOLD, fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.12em", marginBottom: "10px", fontFamily: "sans-serif" }}>BADGE TIERS</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              {[
+                { icon: "♛", label: "MAESTRO", range: "1200+", color: "#FFD700" },
+                { icon: "✦", label: "SCHOLAR", range: "900–1199", color: GOLD },
+                { icon: "◈", label: "ANALYST", range: "600–899", color: "#A8C4D0" },
+                { icon: "◆", label: "THINKER", range: "300–599", color: "#CD7F32" },
+                { icon: "○", label: "READER", range: "0–299", color: "#888888" },
+              ].map((t) => (
+                <div key={t.label} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px", background: BLACK, borderRadius: "4px" }}>
+                  <span style={{ color: t.color, fontSize: "1rem", width: "18px", textAlign: "center" }}>{t.icon}</span>
+                  <span style={{ color: t.color, fontWeight: 700, fontSize: "0.75rem", fontFamily: "sans-serif", width: "72px" }}>{t.label}</span>
+                  <span style={{ color: "#666", fontSize: "0.72rem", fontFamily: "sans-serif" }}>{t.range}</span>
+                </div>
+              ))}
+            </div>
+            <p style={{ color: "#666", fontSize: "0.72rem", fontFamily: "sans-serif", margin: "16px 0 0", lineHeight: 1.6, textAlign: "center" }}>
+              VRS only counts attempts after 11 June 2026. Score never decreases; every article moves you forward.
+            </p>
           </div>
-          <div style={{ color: "#C9A84C", fontSize: "0.7rem", fontWeight: "700", letterSpacing: "0.12em", marginBottom: "10px", fontFamily: "sans-serif" }}>DIFFICULTY MULTIPLIER</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", marginBottom: "20px" }}>
-            {[
-              { d: "Easy", m: "×0.8", c: "#5a9e5a" },
-              { d: "Moderate", m: "×1.0", c: "#C9A84C" },
-              { d: "Difficult", m: "×1.25", c: "#d4884a" },
-              { d: "Very Difficult", m: "×1.5", c: "#c04a4a" },
-            ].map(r => (
-              <div key={r.d} style={{ display: "flex", justifyContent: "space-between", padding: "7px 12px", background: "#0d0d0d", borderRadius: "4px" }}>
-                <span style={{ fontSize: "0.75rem", color: "#888", fontFamily: "sans-serif" }}>{r.d}</span>
-                <span style={{ fontSize: "0.75rem", fontWeight: "700", color: r.c, fontFamily: "sans-serif" }}>{r.m}</span>
-              </div>
-            ))}
-          </div>
-          <div style={{ color: "#C9A84C", fontSize: "0.7rem", fontWeight: "700", letterSpacing: "0.12em", marginBottom: "10px", fontFamily: "sans-serif" }}>BADGE TIERS</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-            {[
-              { icon: "♛", label: "MAESTRO", range: "1200+", color: "#FFD700" },
-              { icon: "✦", label: "SCHOLAR", range: "900–1199", color: "#C9A84C" },
-              { icon: "◈", label: "ANALYST", range: "600–899", color: "#A8C4D0" },
-              { icon: "◆", label: "THINKER", range: "300–599", color: "#CD7F32" },
-              { icon: "○", label: "READER", range: "0–299", color: "#888888" },
-            ].map(t => (
-              <div key={t.label} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "8px 12px", background: "#0d0d0d", borderRadius: "4px" }}>
-                <span style={{ color: t.color, fontSize: "1rem", width: "18px", textAlign: "center" }}>{t.icon}</span>
-                <span style={{ color: t.color, fontWeight: "700", fontSize: "0.75rem", fontFamily: "sans-serif", width: "72px" }}>{t.label}</span>
-                <span style={{ color: "#555", fontSize: "0.72rem", fontFamily: "sans-serif" }}>{t.range}</span>
-              </div>
-            ))}
-          </div>
-          <p style={{ color: "#555", fontSize: "0.72rem", fontFamily: "sans-serif", margin: "16px 0 0", lineHeight: 1.6, textAlign: "center" }}>
-            VRS only counts attempts after 11 June 2026. Score never decreases — every article moves you forward.
-          </p>
-        </div>
-        <div style={{ textAlign: "center" }}>
-          <a href="/articles" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "4px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "sans-serif" }}>
+        </details>
+        <div style={{ textAlign: "center", marginTop: "24px" }}>
+          <a href="/articles" style={{ display: "inline-block", background: GOLD, color: BLACK, padding: "11px 28px", borderRadius: "4px", textDecoration: "none", fontWeight: 700, fontSize: "0.88rem", fontFamily: "sans-serif" }}>
             Start Building Your VRS &rarr;
           </a>
         </div>
       </section>
 
       {/* COMMUNITY */}
-      <section style={{ maxWidth: "700px", margin: "0 auto", padding: "40px 40px 80px", textAlign: "center" }} className="section-pad">
-        <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Join the Community</p>
-        <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal", marginBottom: "16px" }}>Find us <em style={{ color: "#C9A84C" }}>everywhere</em></h2>
-        <p style={{ opacity: 0.6, marginBottom: "40px", lineHeight: 1.6 }}>The free Telegram group has daily articles for everyone. Articles Daily+ is the premium layer on top.</p>
-        <div style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap" }} className="community-buttons">
-          <a href="https://t.me/ArticlesDailyCATMBAVARCgroup" target="_blank" rel="noreferrer" style={{ background: "#111", border: "1px solid #222", color: "#F5F0E8", padding: "16px 28px", borderRadius: "8px", textDecoration: "none", flex: "1", maxWidth: "240px" }}>
+      <section style={{ maxWidth: "700px", margin: "0 auto", padding: "0 40px 96px", textAlign: "center" }} className="section-pad">
+        <SectionHead eyebrow="Join the Community" sub="The free Telegram group has daily articles for everyone. Articles Daily+ is the premium layer on top.">
+          Find us <em style={{ color: GOLD }}>everywhere</em>
+        </SectionHead>
+        <div className="community-buttons" style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap", marginTop: "-24px" }}>
+          <a href={TELEGRAM_URL} target="_blank" rel="noreferrer" style={{ background: CARD, border: "1px solid #222", color: CREAM, padding: "16px 28px", borderRadius: "8px", textDecoration: "none", flex: "1", maxWidth: "240px" }}>
             <div style={{ fontWeight: "bold" }}>Telegram Group</div>
             <div style={{ opacity: 0.5, fontSize: "0.8rem" }}>Articles Daily &mdash; Free</div>
           </a>
-          <a href="https://www.instagram.com/articlesdaily_cat" target="_blank" rel="noreferrer" style={{ background: "#111", border: "1px solid #222", color: "#F5F0E8", padding: "16px 28px", borderRadius: "8px", textDecoration: "none", flex: "1", maxWidth: "240px" }}>
+          <a href={INSTAGRAM_URL} target="_blank" rel="noreferrer" style={{ background: CARD, border: "1px solid #222", color: CREAM, padding: "16px 28px", borderRadius: "8px", textDecoration: "none", flex: "1", maxWidth: "240px" }}>
             <div style={{ fontWeight: "bold" }}>Instagram</div>
             <div style={{ opacity: 0.5, fontSize: "0.8rem" }}>@articlesdaily_cat</div>
           </a>
@@ -662,15 +791,14 @@ export default function HomePage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" style={{ maxWidth: "760px", margin: "0 auto", padding: "40px 40px 80px", scrollMarginTop: "100px" }} className="section-pad">
-        <div style={{ textAlign: "center", marginBottom: "48px" }}>
-          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>FAQ</p>
-          <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Common <em style={{ color: "#C9A84C" }}>questions</em></h2>
-        </div>
+      <section id="faq" style={{ maxWidth: "760px", margin: "0 auto", padding: "0 40px 96px", scrollMarginTop: "100px" }} className="section-pad">
+        <SectionHead eyebrow="FAQ">
+          Common <em style={{ color: GOLD }}>questions</em>
+        </SectionHead>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {FAQS.map((item, i) => (
-            <details key={i} style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "18px 22px" }}>
-              <summary style={{ cursor: "pointer", color: "#F5F0E8", fontSize: "1rem", listStyle: "none" }}>{item.q}</summary>
+          {FAQS.map((item) => (
+            <details key={item.q} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: "8px", padding: "18px 22px" }}>
+              <summary style={{ cursor: "pointer", color: CREAM, fontSize: "1rem", listStyle: "none" }}>{item.q}</summary>
               <p style={{ opacity: 0.7, lineHeight: 1.7, fontSize: "0.92rem", marginTop: "12px", marginBottom: 0 }}>{item.a}</p>
             </details>
           ))}
@@ -678,16 +806,16 @@ export default function HomePage() {
       </section>
 
       {/* FEEDBACK — Tally form */}
-      <section id="feedback" style={{ maxWidth: "700px", margin: "0 auto", padding: "40px 40px 80px", textAlign: "center", scrollMarginTop: "100px" }} className="section-pad">
-        <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Feedback</p>
-        <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal", marginBottom: "16px" }}>Help us <em style={{ color: "#C9A84C" }}>improve</em></h2>
-        <p style={{ opacity: 0.6, marginBottom: "32px", lineHeight: 1.6 }}>Tell us what would make Articles Daily+ better. It takes about a minute.</p>
-        <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", overflow: "hidden" }}>
+      <section id="feedback" style={{ maxWidth: "700px", margin: "0 auto", padding: "0 40px 96px", textAlign: "center", scrollMarginTop: "100px" }} className="section-pad">
+        <SectionHead eyebrow="Feedback" sub="Tell us what would make Articles Daily+ better. It takes about a minute.">
+          Help us <em style={{ color: GOLD }}>improve</em>
+        </SectionHead>
+        <div style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: "10px", overflow: "hidden" }}>
           <iframe
             src="https://tally.so/embed/M1O2DX?transparentBackground=1&hideTitle=1"
             loading="lazy"
             width="100%"
-            height="700"
+            height="1000"
             frameBorder={0}
             title="Articles Daily+ feedback form"
             style={{ border: 0, display: "block" }}
@@ -696,18 +824,45 @@ export default function HomePage() {
       </section>
 
       {/* FOOTER */}
-      <footer style={{ borderTop: "1px solid #1a1a1a", padding: "28px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }} className="footer-inner">
+      <footer className="footer-inner" style={{ borderTop: "1px solid #1a1a1a", padding: "28px 40px 110px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           <img src="/logo.png" alt="Articles Daily+" style={{ height: "24px", width: "24px", objectFit: "contain" }} />
-          <span style={{ color: "#C9A84C", fontWeight: "bold" }}>Articles Daily+</span>
+          <span style={{ color: GOLD, fontWeight: "bold" }}>Articles Daily+</span>
         </div>
         <span style={{ opacity: 0.4, fontSize: "0.85rem" }}>&copy; 2026 Articles Daily. Built for CAT aspirants.</span>
-        <div style={{ display: "flex", gap: "20px" }} className="footer-links">
-          {[["FAQ", "#faq"], ["Feedback", "#feedback"], ["Telegram", "https://t.me/ArticlesDailyCATMBAVARCgroup"], ["Instagram", "https://www.instagram.com/articlesdaily_cat"], ["Contact", "https://t.me/astiflingsoul"]].map(([label, href]) => (
-            <a key={label} href={href as string} target={(href as string).startsWith("#") ? undefined : "_blank"} rel={(href as string).startsWith("#") ? undefined : "noreferrer"} style={{ color: "#F5F0E8", opacity: 0.5, textDecoration: "none", fontSize: "0.85rem" }}>{label}</a>
-          ))}
+        <div className="footer-links" style={{ display: "flex", gap: "20px" }}>
+          {[
+            { label: "FAQ", href: "#faq" },
+            { label: "Feedback", href: "#feedback" },
+            { label: "Telegram", href: TELEGRAM_URL },
+            { label: "Instagram", href: INSTAGRAM_URL },
+            { label: "Contact", href: "https://t.me/astiflingsoul" },
+          ].map((l) => {
+            const isAnchor = l.href.startsWith("#");
+            return (
+              <a
+                key={l.label}
+                href={l.href}
+                target={isAnchor ? undefined : "_blank"}
+                rel={isAnchor ? undefined : "noreferrer"}
+                style={{ color: CREAM, opacity: 0.5, textDecoration: "none", fontSize: "0.85rem" }}
+              >
+                {l.label}
+              </a>
+            );
+          })}
         </div>
       </footer>
+
+      {/* MOBILE STICKY CTA (guests only) */}
+      {!loggedIn && (
+        <div className="mobile-cta">
+          <span style={{ fontSize: "0.85rem", opacity: 0.8, fontFamily: "sans-serif" }}>Plans from ₹29</span>
+          <a href="#pricing" style={{ background: GOLD, color: BLACK, padding: "10px 18px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "0.9rem" }}>
+            See plans
+          </a>
+        </div>
+      )}
     </main>
   );
 }
