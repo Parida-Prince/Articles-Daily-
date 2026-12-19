@@ -7,6 +7,49 @@ const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 );
 
+const FAQS = [
+  {
+    q: "What is Articles Daily+?",
+    a: "Articles Daily+ is a VARC practice platform for CAT and MBA aspirants. Each day you get a curated article from sources such as Aeon, The New York Times and The Guardian, followed by comprehension questions and a Deep Dive that explains the reasoning behind each answer.",
+  },
+  {
+    q: "Do I need to pay to start?",
+    a: "No. Every day one of the four articles is free to read. The Telegram group also posts one free article link each day.",
+  },
+  {
+    q: "What's included in a paid plan?",
+    a: "Paid plans give you daily articles with the full question sets and Deep Dive analysis. The 2 Months and Full-Year plans also include the Past Articles archive, where you can filter by genre.",
+  },
+  {
+    q: "What plans are available?",
+    a: "Weekly: ₹29 · Monthly: ₹49 · 2 Months: ₹89 · CAT 2027 Full-Year Pack: ₹399 (one-time payment, 365 days).",
+  },
+  {
+    q: "Do plans renew automatically?",
+    a: "No. The Full-Year Pack is a one-time payment, and none of the plans renew automatically.",
+  },
+  {
+    q: "Can I cancel after subscribing?",
+    a: "Plans are one-time purchases and do not renew, so there is nothing to cancel.",
+  },
+  {
+    q: "Which plan should I choose?",
+    a: "If you want to practise over a short period, choose Weekly or Monthly. If you want Past Articles and genre practice, choose 2 Months or the Full-Year Pack.",
+  },
+  {
+    q: "How do I pay?",
+    a: "Card, UPI and Netbanking are accepted, processed securely through Razorpay.",
+  },
+  {
+    q: "Is the Telegram group free?",
+    a: "Yes. The group posts one free article link each day, from the four on articlesdaily.in.",
+  },
+  {
+    q: "Will this improve my VARC score?",
+    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. We can't guarantee a specific score.",
+  },
+];
+
 function getVRSTier(vrs: number) {
   if (vrs >= 1200) return { label: "MAESTRO", icon: "♛", color: "#FFD700" };
   if (vrs >= 900) return { label: "SCHOLAR", icon: "✦", color: "#C9A84C" };
@@ -615,6 +658,22 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* FAQ */}
+      <section id="faq" style={{ maxWidth: "760px", margin: "0 auto", padding: "40px 40px 80px" }} className="section-pad">
+        <div style={{ textAlign: "center", marginBottom: "48px" }}>
+          <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>FAQ</p>
+          <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal" }}>Common <em style={{ color: "#C9A84C" }}>questions</em></h2>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          {FAQS.map((item, i) => (
+            <details key={i} style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "18px 22px" }}>
+              <summary style={{ cursor: "pointer", color: "#F5F0E8", fontSize: "1rem", listStyle: "none" }}>{item.q}</summary>
+              <p style={{ opacity: 0.7, lineHeight: 1.7, fontSize: "0.92rem", marginTop: "12px", marginBottom: 0 }}>{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
       {/* FEEDBACK — Tally form */}
       <section id="feedback" style={{ maxWidth: "700px", margin: "0 auto", padding: "40px 40px 80px", textAlign: "center" }} className="section-pad">
         <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Feedback</p>
@@ -641,7 +700,7 @@ export default function HomePage() {
         </div>
         <span style={{ opacity: 0.4, fontSize: "0.85rem" }}>&copy; 2026 Articles Daily. Built for CAT aspirants.</span>
         <div style={{ display: "flex", gap: "20px" }} className="footer-links">
-          {[["Feedback", "#feedback"], ["Telegram", "https://t.me/ArticlesDailyCATMBAVARCgroup"], ["Instagram", "https://www.instagram.com/articlesdaily_cat"], ["Contact", "https://t.me/astiflingsoul"]].map(([label, href]) => (
+          {[["FAQ", "#faq"], ["Feedback", "#feedback"], ["Telegram", "https://t.me/ArticlesDailyCATMBAVARCgroup"], ["Instagram", "https://www.instagram.com/articlesdaily_cat"], ["Contact", "https://t.me/astiflingsoul"]].map(([label, href]) => (
             <a key={label} href={href as string} target={(href as string).startsWith("#") ? undefined : "_blank"} rel={(href as string).startsWith("#") ? undefined : "noreferrer"} style={{ color: "#F5F0E8", opacity: 0.5, textDecoration: "none", fontSize: "0.85rem" }}>{label}</a>
           ))}
         </div>
