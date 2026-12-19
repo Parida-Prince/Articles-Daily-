@@ -615,6 +615,24 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* FEEDBACK — Tally form */}
+      <section id="feedback" style={{ maxWidth: "700px", margin: "0 auto", padding: "40px 40px 80px", textAlign: "center" }} className="section-pad">
+        <p style={{ color: "#C9A84C", fontSize: "0.8rem", letterSpacing: "0.2em", marginBottom: "16px" }}>Feedback</p>
+        <h2 style={{ fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: "normal", marginBottom: "16px" }}>Help us <em style={{ color: "#C9A84C" }}>improve</em></h2>
+        <p style={{ opacity: 0.6, marginBottom: "32px", lineHeight: 1.6 }}>Tell us what would make Articles Daily+ better. It takes about a minute.</p>
+        <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", overflow: "hidden" }}>
+          <iframe
+            src="https://tally.so/embed/M1O2DX?transparentBackground=1&hideTitle=1"
+            loading="lazy"
+            width="100%"
+            height="700"
+            frameBorder={0}
+            title="Articles Daily+ feedback form"
+            style={{ border: 0, display: "block" }}
+          />
+        </div>
+      </section>
+
       {/* FOOTER */}
       <footer style={{ borderTop: "1px solid #1a1a1a", padding: "28px 40px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "16px" }} className="footer-inner">
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -623,8 +641,8 @@ export default function HomePage() {
         </div>
         <span style={{ opacity: 0.4, fontSize: "0.85rem" }}>&copy; 2026 Articles Daily. Built for CAT aspirants.</span>
         <div style={{ display: "flex", gap: "20px" }} className="footer-links">
-          {[["Telegram", "https://t.me/ArticlesDailyCATMBAVARCgroup"], ["Instagram", "https://www.instagram.com/articlesdaily_cat"], ["Contact", "https://t.me/astiflingsoul"]].map(([label, href]) => (
-            <a key={label} href={href as string} target="_blank" rel="noreferrer" style={{ color: "#F5F0E8", opacity: 0.5, textDecoration: "none", fontSize: "0.85rem" }}>{label}</a>
+          {[["Feedback", "#feedback"], ["Telegram", "https://t.me/ArticlesDailyCATMBAVARCgroup"], ["Instagram", "https://www.instagram.com/articlesdaily_cat"], ["Contact", "https://t.me/astiflingsoul"]].map(([label, href]) => (
+            <a key={label} href={href as string} target={(href as string).startsWith("#") ? undefined : "_blank"} rel={(href as string).startsWith("#") ? undefined : "noreferrer"} style={{ color: "#F5F0E8", opacity: 0.5, textDecoration: "none", fontSize: "0.85rem" }}>{label}</a>
           ))}
         </div>
       </footer>
