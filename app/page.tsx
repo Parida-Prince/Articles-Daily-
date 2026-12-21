@@ -82,7 +82,7 @@ const FAQS = [
   },
   {
     q: "Will this improve my VARC score?",
-    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. 90% of our premium subscribers reported an increase in reading speed and mock scores after 30 days of consistenly using Articles Daily+.",
+    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. Results depend on your effort and starting level.",
   },
 ];
 
@@ -105,6 +105,7 @@ const TESTIMONIALS = [
 ];
 
 type Reader = { rank: number; name: string; vrs: number; subscribed: boolean };
+type PricingView = "daily" | "archive";
 
 function getVRSTier(vrs: number) {
   if (vrs >= 1200) return { label: "MAESTRO", icon: "♛", color: "#FFD700" };
@@ -166,6 +167,7 @@ export default function HomePage() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [topReaders, setTopReaders] = useState<Reader[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pricingView, setPricingView] = useState<PricingView>("daily");
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session?.user));
@@ -213,6 +215,8 @@ export default function HomePage() {
         .streak-day { width: 20px; height: 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: bold; font-family: sans-serif; }
         .word-row { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #1a1a1a; font-family: sans-serif; }
         .feature-preview { background: #0A0A0A; border: 1px solid #1e1e1e; border-radius: 8px; padding: 12px; margin-top: 18px; }
+        .pricing-toggle button { transition: background 0.2s ease, color 0.2s ease; }
+        .plan-card { transition: opacity 0.25s ease, border-color 0.25s ease; }
         @media (min-width: 861px) {
           .features-grid { grid-template-columns: repeat(3, 1fr) !important; }
         }
@@ -246,6 +250,10 @@ export default function HomePage() {
         }
         @media (min-width: 641px) {
           .mobile-menu { display: none !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          html { scroll-behavior: auto; }
+          .pricing-toggle button, .plan-card { transition: none !important; }
         }
       `}</style>
 
@@ -564,13 +572,57 @@ export default function HomePage() {
         <SectionHead eyebrow="Plans">
           Your CAT rank is built <em style={{ color: GOLD }}>one article at a time</em>
         </SectionHead>
+
+        {/* View toggle */}
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "12px", marginBottom: "36px" }}>
+          <div className="pricing-toggle" role="group" aria-label="Compare plans" style={{ display: "inline-flex", background: CARD, border: `1px solid ${BORDER}`, borderRadius: "999px", padding: "4px" }}>
+            {(
+              [
+                { key: "daily", label: "Daily practice" },
+                { key: "archive", label: "Full archive" },
+              ] as { key: PricingView; label: string }[]
+            ).map((opt) => {
+              const active = pricingView === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setPricingView(opt.key)}
+                  aria-pressed={active}
+                  style={{
+                    background: active ? GOLD : "transparent",
+                    color: active ? BLACK : CREAM,
+                    border: "none",
+                    borderRadius: "999px",
+                    padding: "10px 22px",
+                    fontSize: "0.9rem",
+                    fontFamily: "sans-serif",
+                    fontWeight: active ? 700 : 400,
+                    cursor: "pointer",
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <p style={{ margin: 0, opacity: 0.6, fontSize: "0.88rem", textAlign: "center", fontFamily: "sans-serif", lineHeight: 1.6, maxWidth: "520px" }}>
+            {pricingView === "daily"
+              ? "Every plan includes the four daily articles, Deep Dive analysis and the Mock score tracker."
+              : "2 Months and Full-Year add the Past Articles Archive and Genre Filter, so you can practise by genre across past passages."}
+          </p>
+        </div>
+
         <div className="pricing-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))", gap: "20px", alignItems: "stretch" }}>
           {PLANS.map((plan) => {
             const highlighted = plan.badge === "Most Popular";
+            const showArchive = pricingView === "archive";
+            const dimmed = showArchive && !plan.archive;
             const perDay = (plan.price / plan.days).toFixed(1);
             return (
               <div
                 key={plan.name}
+                className="plan-card"
                 style={{
                   background: highlighted ? CARD : "#0d0d0d",
                   border: highlighted ? `1px solid ${GOLD}` : `1px solid ${BORDER}`,
@@ -580,6 +632,8 @@ export default function HomePage() {
                   textAlign: "center",
                   display: "flex",
                   flexDirection: "column",
+                  opacity: dimmed ? 0.5 : 1,
+                  borderColor: showArchive && plan.archive ? GOLD : undefined,
                 }}
               >
                 {plan.badge && (
@@ -603,11 +657,11 @@ export default function HomePage() {
                   ))}
                   {plan.archive && (
                     <>
-                      <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: `${GOLD}14`, border: `1px solid ${GOLD}40`, borderRadius: "6px" }}>
+                      <li style={{ padding: "7px 10px", marginTop: "10px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: showArchive ? `${GOLD}26` : `${GOLD}14`, border: `1px solid ${GOLD}${showArchive ? "80" : "40"}`, borderRadius: "6px" }}>
                         <span style={{ color: GOLD }}>&#9733;</span>
                         <span style={{ color: GOLD, fontWeight: 600 }}>Past Articles Archive</span>
                       </li>
-                      <li style={{ padding: "7px 10px", marginTop: "8px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: `${GOLD}14`, border: `1px solid ${GOLD}40`, borderRadius: "6px" }}>
+                      <li style={{ padding: "7px 10px", marginTop: "8px", fontSize: "0.88rem", display: "flex", alignItems: "center", gap: "8px", background: showArchive ? `${GOLD}26` : `${GOLD}14`, border: `1px solid ${GOLD}${showArchive ? "80" : "40"}`, borderRadius: "6px" }}>
                         <span style={{ color: GOLD }}>&#9733;</span>
                         <span style={{ color: GOLD, fontWeight: 600 }}>Genre Filter</span>
                       </li>
