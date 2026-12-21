@@ -1119,6 +1119,10 @@ export default function ArticleDetailPage() {
             )}
           </>
         ) : null}
+        <button onClick={() => setIsLightMode(m => !m)}
+          style={{ width: "100%", background: "transparent", border: "1px solid " + theme.border, color: theme.subtext, padding: "12px", borderRadius: "6px", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", marginTop: "8px" }}>
+          Switch to {isLightMode ? "dark" : "light"} theme
+        </button>
         <button onClick={async () => { await supabase.auth.signOut(); window.location.href = "/"; }}
           style={{ width: "100%", background: "transparent", border: "1px solid " + theme.border, color: theme.subtext, padding: "12px", borderRadius: "6px", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", marginTop: "8px" }}>
           Sign Out
@@ -1239,7 +1243,7 @@ export default function ArticleDetailPage() {
           <div style={{ fontFamily: "Inter, sans-serif", color: theme.gold, fontSize: "0.68rem", fontWeight: "600", letterSpacing: "0.15em", marginBottom: "6px" }}>{isFreeUser ? "FREE" : "PREMIUM"} ANALYSIS</div>
           <h2 style={{ fontFamily: "Merriweather, Georgia, serif", fontSize: "1.3rem", fontWeight: "400", color: theme.text, margin: 0 }}>Deep Dive</h2>
         </div>
-        <button onClick={handleToggleAnalysis} style={{ background: showAnalysis ? theme.gold : "transparent", color: showAnalysis ? "#0A0A0A" : theme.gold, border: "1px solid " + theme.gold, padding: "9px 20px", borderRadius: "4px", cursor: "pointer", fontSize: "0.82rem", fontWeight: "600", fontFamily: "Inter, sans-serif", letterSpacing: "0.02em" }}>
+        <button onClick={handleToggleAnalysis} style={{ background: "transparent", color: theme.gold, border: "1px solid " + theme.gold, padding: "9px 20px", borderRadius: "4px", cursor: "pointer", fontSize: "0.82rem", fontWeight: "600", fontFamily: "Inter, sans-serif", letterSpacing: "0.02em" }}>
           {showAnalysis ? "Hide Analysis" : "Show Full Analysis"}
         </button>
       </div>
@@ -1338,18 +1342,36 @@ export default function ArticleDetailPage() {
       {showLevelUp && levelUpTier && <LevelUpOverlay />}
 
       <main style={{ background: theme.bg, color: theme.text, fontFamily: "'Inter', sans-serif", minHeight: "100vh", transition: "background 0.3s, color 0.3s" }}>
-        <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid " + theme.border, position: "sticky", top: 0, background: theme.navBg, zIndex: 100, transition: "background 0.3s, border-color 0.3s", flexWrap: "wrap", gap: "8px" }}>
-          <a href="/articles" style={{ color: theme.gold, textDecoration: "none", fontSize: "0.85rem", fontWeight: "500", letterSpacing: "0.02em" }}>← Articles</a>
+        <style>{`
+          .ad-read-links { display: flex; gap: 18px; align-items: center; }
+          .ad-read-links a { color: ${theme.subtext}; text-decoration: none; font-size: 0.8rem; font-family: 'Inter', sans-serif; }
+          .ad-read-links a:hover { color: ${theme.gold}; }
+          @media (max-width: 760px) { .ad-read-links { display: none; } }
+        `}</style>
+        <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 20px", borderBottom: "1px solid " + theme.border, position: "sticky", top: 0, background: theme.navBg, zIndex: 100, transition: "background 0.3s, border-color 0.3s", flexWrap: "wrap", gap: "10px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "22px" }}>
+            <a href="/" style={{ display: "flex", alignItems: "center" }}>
+              <img src="/logo.png" alt="Articles Daily+" style={{ height: "32px", width: "auto", display: "block" }} />
+            </a>
+            <div className="ad-read-links">
+              <a href="/#features">Features</a>
+              <a href="/#pricing">Pricing</a>
+              <a href="/#testimonials">Testimonials</a>
+              <a href="/#faq">FAQ</a>
+              <a href="/#feedback">Feedback</a>
+            </div>
+          </div>
           <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+            <a href="/articles" style={{ color: theme.gold, textDecoration: "none", fontSize: "0.8rem", fontWeight: "500", padding: "5px 4px" }}>← Articles</a>
             {isAdmin && <span style={{ background: "#1a1a2a", color: "#8888ff", padding: "4px 12px", borderRadius: "20px", fontSize: "0.72rem", border: "1px solid #8888ff44", fontWeight: "500" }}>Admin</span>}
-            <div style={{ background: isLightMode ? "#fff8e6" : "#131309", border: "1px solid #C9A84C44", padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: theme.gold, fontWeight: "600", letterSpacing: "0.03em" }}>
+            <div style={{ background: "#131309", border: "1px solid #C9A84C44", padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: theme.gold, fontWeight: "600", letterSpacing: "0.03em" }}>
               CAT {daysUntilCAT}d
             </div>
             <div style={{ background: theme.cardBg, border: "1px solid " + theme.border, padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: timerRunning ? theme.subtext : theme.gold, fontWeight: timerRunning ? "400" : "600" }}>
               {formatTime(readingTime)}{!timerRunning && readingTime > 0 ? " ✓" : ""}
             </div>
             {user && streak > 0 && !isAdmin && (
-              <div style={{ background: isLightMode ? "#fff8e6" : "#1a1a0a", border: "1px solid #C9A84C44", padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: theme.gold }}>
+              <div style={{ background: "#1a1a0a", border: "1px solid #C9A84C44", padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", color: theme.gold }}>
                 {streak}d 🔥
               </div>
             )}
@@ -1358,20 +1380,16 @@ export default function ArticleDetailPage() {
                 #{userRank} {userPercentile}%ile
               </div>
             )}
-            {user && vrsScore > 0 && !isAdmin && (
-              <div style={{ background: currentTier.glow, border: "1px solid " + currentTier.color + "66", padding: "5px 10px", borderRadius: "20px", fontSize: "0.72rem", color: currentTier.color, fontWeight: "600", display: "flex", alignItems: "center", gap: "4px" }}>
-                {currentTier.icon} {currentTier.label}
-              </div>
-            )}
-            <button onClick={() => setIsLightMode(m => !m)} style={{ background: theme.cardBg, border: "1px solid " + theme.border, color: theme.text, padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", cursor: "pointer", fontFamily: "'Inter', sans-serif", fontWeight: "500" }}>
-              {isLightMode ? "Dark" : "Light"}
-            </button>
-            {user && (
+            {user ? (
               <button
                 onClick={() => { setShowProfile(true); loadProfileData(user); }}
-                style={{ background: "#C9A84C22", border: "1px solid #C9A84C44", color: theme.gold, padding: "5px 12px", borderRadius: "20px", fontSize: "0.72rem", cursor: "pointer", fontFamily: "'Inter', sans-serif", fontWeight: "600" }}>
-                {displayName || "Profile"}
+                style={{ background: "#C9A84C22", border: "1px solid #C9A84C44", color: theme.gold, padding: "5px 14px", borderRadius: "20px", fontSize: "0.72rem", cursor: "pointer", fontFamily: "'Inter', sans-serif", fontWeight: "600" }}>
+                Profile
               </button>
+            ) : (
+              <a href="/login" style={{ background: "#C9A84C", color: "#0A0A0A", padding: "5px 14px", borderRadius: "20px", fontSize: "0.72rem", textDecoration: "none", fontFamily: "'Inter', sans-serif", fontWeight: "600" }}>
+                Log in
+              </a>
             )}
           </div>
         </nav>
@@ -1383,15 +1401,9 @@ export default function ArticleDetailPage() {
             <span style={{ background: article.is_free ? (isLightMode ? "#e8f5e8" : "#0f1f0f") : (isLightMode ? "#fff8e6" : "#131309"), color: article.is_free ? "#4a8e4a" : theme.gold, border: "1px solid " + (article.is_free ? "#4a8e4a44" : "#C9A84C44"), padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", fontWeight: "600", letterSpacing: "0.08em" }}>{article.is_free ? "FREE" : "PREMIUM"}</span>
             <span style={{ background: theme.tagBg, color: theme.tagColor, border: "1px solid " + theme.tagBorder, padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", letterSpacing: "0.05em" }}>{article.genre?.toUpperCase()}</span>
             <span style={{ background: theme.tagBg, color: theme.tagColor, border: "1px solid " + theme.tagBorder, padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem" }}>{article.estimated_read_time} min</span>
-            <span style={{ background: theme.tagBg, color: theme.tagColor, border: "1px solid " + theme.tagBorder, padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem" }}>{wordCount} words</span>
             {fkLabel && (
               <span style={{ background: theme.tagBg, color: fkLabel.color, border: "1px solid " + fkLabel.color + "44", padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", fontWeight: "600" }}>
                 {fkLabel.label}
-              </span>
-            )}
-            {article?.source && (
-              <span style={{ background: theme.tagBg, border: "1px solid " + theme.tagBorder, color: theme.gold, padding: "4px 10px", borderRadius: "4px", fontSize: "0.75rem", fontWeight: "600", fontFamily: "Inter, sans-serif" }}>
-                {article.source}
               </span>
             )}
           </div>
@@ -1638,8 +1650,8 @@ export default function ArticleDetailPage() {
           {hasFullAccess && <AnalysisBlock isFreeUser={!isSubscribed} />}
 
           <div style={{ marginTop: "64px", paddingTop: "28px", borderTop: "1px solid " + theme.divider, display: "flex", justifyContent: "space-between" }}>
-            <a href="/articles" style={{ color: theme.gold, opacity: 0.55, textDecoration: "none", fontSize: "0.82rem", fontFamily: "'Inter', sans-serif" }}>All Articles</a>
-            <a href="/" style={{ color: theme.gold, opacity: 0.55, textDecoration: "none", fontSize: "0.82rem", fontFamily: "'Inter', sans-serif" }}>Home</a>
+            <a href="/articles" style={{ color: theme.gold, opacity: 0.9, textDecoration: "none", fontSize: "0.9rem", fontFamily: "'Inter', sans-serif" }}>All Articles</a>
+            <a href="/" style={{ color: theme.gold, opacity: 0.9, textDecoration: "none", fontSize: "0.9rem", fontFamily: "'Inter', sans-serif" }}>Home</a>
           </div>
         </article>
       </main>
