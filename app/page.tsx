@@ -43,46 +43,61 @@ const PLAN_FEATURES = [
   "Mock score tracker",
 ];
 
-const FAQS = [
+const FAQ_TABS = [
   {
-    q: "What is Articles Daily+?",
-    a: "Articles Daily+ is a VARC practice platform for CAT and MBA aspirants. Each day you get a curated article from sources such as Aeon, The New York Times and The Guardian, followed by comprehension questions and a Deep Dive that explains the reasoning behind each answer.",
+    label: "Daily practice",
+    items: [
+      {
+        q: "What is Articles Daily+?",
+        a: "Articles Daily+ is a VARC practice platform for CAT and MBA aspirants. Each day you get a curated article from sources such as Aeon, The New York Times and The Guardian, followed by comprehension questions and a Deep Dive that explains the reasoning behind each answer.",
+      },
+      {
+        q: "Do I need to pay to start?",
+        a: "No. Every day one of the four articles is free to read. The Telegram group also posts one free article link each day.",
+      },
+      {
+        q: "What's included in a paid plan?",
+        a: "Paid plans give you daily articles with the full question sets and Deep Dive analysis. The 2 Months and Full-Year plans also include the Past Articles archive, where you can filter by genre.",
+      },
+      {
+        q: "Is the Telegram group free?",
+        a: "Yes. The group posts one free article link each day, from the four on articlesdaily.in.",
+      },
+      {
+        q: "Will this improve my VARC score?",
+        a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. Results depend on your effort and starting level.",
+      },
+    ],
   },
   {
-    q: "Do I need to pay to start?",
-    a: "No. Every day one of the four articles is free to read. The Telegram group also posts one free article link each day.",
+    label: "Plans & archive",
+    items: [
+      {
+        q: "What plans are available?",
+        a: "Weekly: ₹29 · Monthly: ₹49 · 2 Months: ₹89 · CAT 2027 Full-Year Pack: ₹399 (one-time payment, 365 days).",
+      },
+      {
+        q: "Which plan should I choose?",
+        a: "If you want to practise over a short period, choose Weekly or Monthly. If you want Past Articles and genre practice, choose 2 Months or the Full-Year Pack.",
+      },
+    ],
   },
   {
-    q: "What's included in a paid plan?",
-    a: "Paid plans give you daily articles with the full question sets and Deep Dive analysis. The 2 Months and Full-Year plans also include the Past Articles archive, where you can filter by genre.",
-  },
-  {
-    q: "What plans are available?",
-    a: "Weekly: ₹29 · Monthly: ₹49 · 2 Months: ₹89 · CAT 2027 Full-Year Pack: ₹399 (one-time payment, 365 days).",
-  },
-  {
-    q: "Do plans renew automatically?",
-    a: "No. The Full-Year Pack is a one-time payment, and none of the plans renew automatically.",
-  },
-  {
-    q: "Can I cancel after subscribing?",
-    a: "Plans are one-time purchases and do not renew, so there is nothing to cancel.",
-  },
-  {
-    q: "Which plan should I choose?",
-    a: "If you want to practise over a short period, choose Weekly or Monthly. If you want Past Articles and genre practice, choose 2 Months or the Full-Year Pack.",
-  },
-  {
-    q: "How do I pay?",
-    a: "Card, UPI and Netbanking are accepted, processed securely through Razorpay.",
-  },
-  {
-    q: "Is the Telegram group free?",
-    a: "Yes. The group posts one free article link each day, from the four on articlesdaily.in.",
-  },
-  {
-    q: "Will this improve my VARC score?",
-    a: "Regular practice with the Deep Dive analysis is designed to help you understand why answers are right or wrong. Results depend on your effort and starting level.",
+    label: "Payments & renewal",
+    items: [
+      {
+        q: "How do I pay?",
+        a: "Card, UPI and Netbanking are accepted, processed securely through Razorpay.",
+      },
+      {
+        q: "Do plans renew automatically?",
+        a: "No. The Full-Year Pack is a one-time payment, and none of the plans renew automatically.",
+      },
+      {
+        q: "Can I cancel after subscribing?",
+        a: "Plans are one-time purchases and do not renew, so there is nothing to cancel.",
+      },
+    ],
   },
 ];
 
@@ -168,6 +183,7 @@ export default function HomePage() {
   const [topReaders, setTopReaders] = useState<Reader[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [pricingView, setPricingView] = useState<PricingView>("daily");
+  const [faqTab, setFaqTab] = useState(0);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session?.user));
@@ -215,7 +231,7 @@ export default function HomePage() {
         .streak-day { width: 20px; height: 20px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: bold; font-family: sans-serif; }
         .word-row { display: flex; justify-content: space-between; align-items: baseline; padding: 4px 0; border-bottom: 1px solid #1a1a1a; font-family: sans-serif; }
         .feature-preview { background: #0A0A0A; border: 1px solid #1e1e1e; border-radius: 8px; padding: 12px; margin-top: 18px; }
-        .pricing-toggle button { transition: background 0.2s ease, color 0.2s ease; }
+        .pricing-toggle button, .faq-tabs button { transition: background 0.2s ease, color 0.2s ease; }
         .plan-card { transition: opacity 0.25s ease, border-color 0.25s ease; }
         @media (min-width: 861px) {
           .features-grid { grid-template-columns: repeat(3, 1fr) !important; }
@@ -253,7 +269,7 @@ export default function HomePage() {
         }
         @media (prefers-reduced-motion: reduce) {
           html { scroll-behavior: auto; }
-          .pricing-toggle button, .plan-card { transition: none !important; }
+          .pricing-toggle button, .faq-tabs button, .plan-card { transition: none !important; }
         }
       `}</style>
 
@@ -844,13 +860,39 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* FAQ */}
+      {/* FAQ — tabbed */}
       <section id="faq" style={{ maxWidth: "760px", margin: "0 auto", padding: "0 40px 96px", scrollMarginTop: "100px" }} className="section-pad">
         <SectionHead eyebrow="FAQ">
           Common <em style={{ color: GOLD }}>questions</em>
         </SectionHead>
+        <div className="faq-tabs" role="group" aria-label="FAQ topics" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "8px", marginBottom: "28px" }}>
+          {FAQ_TABS.map((tab, i) => {
+            const active = faqTab === i;
+            return (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => setFaqTab(i)}
+                aria-pressed={active}
+                style={{
+                  background: active ? GOLD : "transparent",
+                  color: active ? BLACK : CREAM,
+                  border: `1px solid ${active ? GOLD : BORDER}`,
+                  borderRadius: "999px",
+                  padding: "8px 18px",
+                  fontSize: "0.85rem",
+                  fontFamily: "sans-serif",
+                  fontWeight: active ? 700 : 400,
+                  cursor: "pointer",
+                }}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
         <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          {FAQS.map((item) => (
+          {FAQ_TABS[faqTab].items.map((item) => (
             <details key={item.q} style={{ background: CARD, border: `1px solid ${BORDER}`, borderRadius: "8px", padding: "18px 22px" }}>
               <summary style={{ cursor: "pointer", color: CREAM, fontSize: "1rem", listStyle: "none" }}>{item.q}</summary>
               <p style={{ opacity: 0.7, lineHeight: 1.7, fontSize: "0.92rem", marginTop: "12px", marginBottom: 0 }}>{item.a}</p>
