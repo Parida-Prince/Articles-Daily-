@@ -270,6 +270,8 @@ export default function ArticleDetailPage() {
   const [outsideWindow, setOutsideWindow] = useState(false);
   const [windowFrom, setWindowFrom] = useState<string | null>(null);
   const [freeExpired, setFreeExpired] = useState(false);
+  // This month's real counts for the expired-free message (logged-in readers only)
+  const [monthStats, setMonthStats] = useState<{ read: number; attempted: number } | null>(null);
 
   const [readingTime, setReadingTime] = useState<number>(() => {
     if (typeof window === "undefined") return 0;
@@ -581,6 +583,25 @@ export default function ArticleDetailPage() {
       setWindowFrom(art.window_from ?? null);
       setFreeExpired(!!art.free_expired);
       setArticle(art);
+
+      // Counts from the database for this month (IST), loaded without delaying the page
+      if (art.free_expired && currentUser && !adminMode) {
+        (async () => {
+          const nowIST = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+          const monthDate = `${nowIST.getUTCFullYear()}-${String(nowIST.getUTCMonth() + 1).padStart(2, "0")}-01`;
+          const { count: readCount } = await supabase
+            .from("reading_sessions")
+            .select("article_id", { count: "exact", head: true })
+            .eq("user_id", currentUser.id)
+            .gte("completed_at", monthDate + "T00:00:00+05:30");
+          const { count: attemptCount } = await supabase
+            .from("article_leaderboard")
+            .select("article_id", { count: "exact", head: true })
+            .eq("user_id", currentUser.id)
+            .gte("article_date", monthDate);
+          setMonthStats({ read: readCount ?? 0, attempted: attemptCount ?? 0 });
+        })();
+      }
 
       const today = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().split("T")[0];
       const { data: todaysArticles } = await supabase
@@ -1496,16 +1517,18 @@ export default function ArticleDetailPage() {
           {accessDenied && !outsideWindow && (
             <div style={{ margin: "0 0 44px 0", background: "#111", border: "1px solid #C9A84C44", borderRadius: "12px", padding: "28px 24px", textAlign: "center" }}>
               <div style={{ fontSize: "1.4rem", marginBottom: "10px" }}>✦</div>
-              <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>{freeExpired ? "FREE PREVIEW ENDED" : "PREMIUM ARTICLE"}</div>
+              <div style={{ color: "#C9A84C", fontSize: "0.72rem", fontWeight: "600", letterSpacing: "0.15em", fontFamily: "Inter, sans-serif", marginBottom: "10px" }}>{freeExpired ? "FREE ARTICLE CLOSED" : "PREMIUM ARTICLE"}</div>
               {hasScanMode && (
                 <div style={{ background: "#C9A84C11", border: "1px solid #C9A84C33", borderRadius: "6px", padding: "10px 14px", marginBottom: "14px", fontSize: "0.78rem", color: "#C9A84C", fontFamily: "Inter, sans-serif", lineHeight: 1.5 }}>
                   Scan Mode found {scanModeSentences.length} key insights in this article. Subscribe to unlock them.
                 </div>
               )}
               <p style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", lineHeight: 1.6, marginBottom: "20px" }}>
-                {freeExpired
-                  ? "Free articles stay open for 24 hours after they are published. Subscribe from ₹29 to keep reading, with para analysis, author tone, word meanings, Scan Mode and the daily inference challenge."
-                  : "Subscribe from ₹29 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge."}
+                {freeExpired && monthStats && monthStats.read + monthStats.attempted > 0
+                  ? `This month you have logged ${monthStats.read} reading session${monthStats.read === 1 ? "" : "s"} and ${monthStats.attempted} inference attempt${monthStats.attempted === 1 ? "" : "s"}. Subscribe from ₹29 to keep going: the daily inference challenge, para analysis, author tone, word meanings and Scan Mode.`
+                  : freeExpired
+                    ? "Free articles stay open for 24 hours after they are published. Subscribe from ₹29 to keep the daily inference challenge, para analysis, author tone, word meanings and Scan Mode."
+                    : "Subscribe from ₹29 to read today's 3 premium breakdowns — para analysis, author tone, word meanings, Scan Mode, and the daily inference challenge."}
               </p>
               <a href="/subscribe" style={{ display: "inline-block", background: "#C9A84C", color: "#0A0A0A", padding: "11px 28px", borderRadius: "6px", textDecoration: "none", fontWeight: "700", fontSize: "0.88rem", fontFamily: "Inter, sans-serif" }}>
                 Subscribe from ₹29
