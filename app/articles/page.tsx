@@ -58,7 +58,8 @@ export default function ArticlesPage() {
     fullArchive: false,
     windowFrom: null,
   });
-  const [isExpiringSoon, setIsExpiringSoon] = useState(false);
+  // Days left on a paid plan, shown as a banner when 7 or fewer remain
+  const [daysLeft, setDaysLeft] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<any>(null);
   const [previewDate, setPreviewDate] = useState("");
   const [loading, setLoading] = useState(true);
@@ -209,10 +210,9 @@ export default function ArticlesPage() {
           .eq("id", currentUser.id)
           .single();
         if (userData?.subscribed_until) {
-          const validUntil = new Date(userData.subscribed_until);
-          const tomorrow = new Date();
-          tomorrow.setDate(tomorrow.getDate() + 1);
-          setIsExpiringSoon(validUntil > new Date() && validUntil <= tomorrow);
+          const msLeft = new Date(userData.subscribed_until).getTime() - Date.now();
+          const days = Math.ceil(msLeft / DAY_MS);
+          setDaysLeft(msLeft > 0 && days <= 7 ? days : null);
           setSubscriptionExpiry(new Date(userData.subscribed_until).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }));
         }
         if (userData?.display_name) {
@@ -630,9 +630,9 @@ export default function ArticlesPage() {
           </button>
         </div>
 
-        {isExpiringSoon && (
+        {daysLeft !== null && isSubscribed && !isAdmin && (
           <div style={{ background: "#C9A84C", color: "#0A0A0A", padding: "12px 20px", textAlign: "center", fontFamily: "Georgia, serif", fontSize: "15px", fontWeight: "bold", borderRadius: "6px", marginBottom: "24px" }}>
-            Your subscription expires tomorrow!{" "}
+            Your plan ends in {daysLeft} day{daysLeft === 1 ? "" : "s"}. Renew from ₹49 to keep {articles.length > 0 ? `today's ${articles.length} articles` : "reading today's articles"}.{" "}
             <a href="/subscribe" style={{ color: "#0A0A0A", textDecoration: "underline" }}>Renew now</a>
           </div>
         )}
