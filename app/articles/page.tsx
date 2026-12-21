@@ -67,6 +67,10 @@ export default function ArticlesPage() {
     try { return localStorage.getItem("htc_collapsed") === "1"; } catch (e) { return false; }
   });
 
+  // Today's reading status for the logged-in user
+  const [todayReadIds, setTodayReadIds] = useState<Set<string>>(new Set());
+  const [todayAttemptIds, setTodayAttemptIds] = useState<Set<string>>(new Set());
+
   // Derived access: admin sees everything
   const isSubscribed = isAdmin || access.active;
   const fullArchive = isAdmin || access.fullArchive;
@@ -243,6 +247,24 @@ export default function ArticlesPage() {
         data = fallback;
       }
       setArticles(data ?? []);
+
+      // Which of today's articles this reader has read or attempted
+      if (currentUser && data && data.length > 0) {
+        const ids = data.map((a: any) => a.id);
+        const { data: sessions } = await supabase
+          .from("reading_sessions")
+          .select("article_id")
+          .eq("user_id", currentUser.id)
+          .in("article_id", ids);
+        const { data: attempts } = await supabase
+          .from("article_leaderboard")
+          .select("article_id")
+          .eq("user_id", currentUser.id)
+          .in("article_id", ids);
+        setTodayReadIds(new Set((sessions ?? []).map((r: any) => r.article_id)));
+        setTodayAttemptIds(new Set((attempts ?? []).map((r: any) => r.article_id)));
+      }
+
       setLoading(false);
     }
     load();
@@ -334,6 +356,9 @@ export default function ArticlesPage() {
   const goToPlans = () => {
     window.location.href = "/subscribe";
   };
+
+  // Progress for today's set (logged-in readers only)
+  const todayDoneCount = articles.filter((a: any) => todayReadIds.has(a.id)).length;
 
   const ProfilePanel = () => (
     <>
@@ -460,19 +485,29 @@ export default function ArticlesPage() {
     </>
   );
 
-  // Reusable article card renderer
-  const ArticleCard = ({ article, showDelete = false }: { article: any; showDelete?: boolean }) => {
+  // Reusable article card renderer.
+  // compact: smaller card for the premium articles below today's featured free article.
+  // showStatus: shows Read / Attempted / Not started for logged-in readers on today's tab.
+  const ArticleCard = ({ article, showDelete = false, compact = false, showStatus = false }: { article: any; showDelete?: boolean; compact?: boolean; showStatus?: boolean }) => {
     const canRead = canReadFor(article, accessNow);
     const outsideWindow = !canRead && isSubscribed && !!access.windowFrom && article.article_date < access.windowFrom;
-    const needsLogin = !article.is_free && !user;
     const alreadyRead = archiveReadIds.has(article.id);
     const alreadyInference = archiveInferenceIds.has(article.id);
+
+    const statusText = todayAttemptIds.has(article.id)
+      ? "Attempted"
+      : todayReadIds.has(article.id)
+        ? "Read"
+        : "Not started";
+    const statusColor = statusText === "Attempted" ? "#8888ff" : statusText === "Read" ? "#5a9e5a" : "#666";
+    const showStatusRow = showStatus && !!user && canRead;
+
     return (
       <div key={article.id} onClick={() => handleArticleClick(article)}
-        style={{ background: "#111", border: "1px solid " + (canRead ? "#C9A84C33" : "#1e1e1e"), borderRadius: "8px", padding: "32px", cursor: "pointer", transition: "border-color 0.2s" }}
+        style={{ background: "#111", border: "1px solid " + (canRead ? "#C9A84C33" : "#1e1e1e"), borderRadius: "8px", padding: compact ? "20px 24px" : "32px", cursor: "pointer", transition: "border-color 0.2s" }}
         onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = "#C9A84C66"}
         onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = canRead ? "#C9A84C33" : "#1e1e1e"}>
-        <div style={{ display: "flex", gap: "8px", marginBottom: "16px", alignItems: "center", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", gap: "8px", marginBottom: compact ? "10px" : "16px", alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ background: article.is_free ? "#1a2a1a" : "#1a1a0a", color: article.is_free ? "#5a9e5a" : "#C9A84C", border: "1px solid " + (article.is_free ? "#5a9e5a44" : "#C9A84C44"), padding: "3px 10px", borderRadius: "20px", fontSize: "0.72rem", fontWeight: "bold" }}>
             {article.is_free ? "FREE" : "PREMIUM"}
           </span>
@@ -485,17 +520,17 @@ export default function ArticlesPage() {
             <span style={{ background: "#1a1a2a", color: "#8888ff", border: "1px solid #8888ff44", padding: "3px 10px", borderRadius: "20px", fontSize: "0.7rem", fontWeight: "600" }}>✓ Attempted</span>
           )}
         </div>
-        <h2 style={{ fontSize: "1.25rem", fontWeight: "normal", marginBottom: "12px", lineHeight: 1.4 }}>{article.title}</h2>
-        <p style={{ opacity: 0.55, fontSize: "0.9rem", lineHeight: 1.65, marginBottom: "20px" }}>{article.excerpt?.substring(0, 180)}...</p>
+        <h2 style={{ fontSize: compact ? "1.1rem" : "1.25rem", fontWeight: "normal", marginBottom: compact ? "8px" : "12px", lineHeight: 1.4 }}>{article.title}</h2>
+        <p style={{ opacity: 0.55, fontSize: "0.9rem", lineHeight: 1.65, marginBottom: compact ? "14px" : "20px" }}>
+          {compact ? article.excerpt?.substring(0, 120) : article.excerpt?.substring(0, 180)}...
+        </p>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span style={{ color: canRead ? "#C9A84C" : "#555", fontSize: "0.9rem", fontWeight: "bold" }}>
+          <span style={{ color: canRead ? "#C9A84C" : (outsideWindow ? "#555" : "#C9A84C"), fontSize: "0.9rem", fontWeight: "bold" }}>
             {canRead
               ? "Read Article →"
               : outsideWindow
                 ? "Outside your access window"
-                : needsLogin
-                  ? "Login to access →"
-                  : "Subscribe to unlock →"}
+                : "Unlock with a plan →"}
           </span>
           <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
             {!canRead && <span style={{ fontSize: "1.1rem" }}>🔒</span>}
@@ -507,11 +542,9 @@ export default function ArticlesPage() {
             )}
           </div>
         </div>
-        {!article.is_free && (
-          <div style={{ marginTop: "16px", paddingTop: "16px", borderTop: "1px solid #1a1a1a", display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {["Para Analysis", "Tone Guide", "Word Meanings", "Conclusion"].map(f => (
-              <span key={f} style={{ background: "#0A0A0A", border: "1px solid #1e1e1e", color: "#555", padding: "4px 10px", borderRadius: "4px", fontSize: "0.75rem" }}>{f}</span>
-            ))}
+        {showStatusRow && (
+          <div style={{ marginTop: compact ? "12px" : "16px", paddingTop: compact ? "10px" : "14px", borderTop: "1px solid #1a1a1a", fontSize: "0.78rem", fontFamily: "Inter, sans-serif", color: statusColor }}>
+            {statusText}
           </div>
         )}
       </div>
@@ -520,10 +553,33 @@ export default function ArticlesPage() {
 
   return (
     <main style={{ background: "#0A0A0A", color: "#F5F0E8", fontFamily: "Georgia, serif", minHeight: "100vh" }}>
+      <style>{`
+        .ad-nav-links { display: flex; gap: 24px; align-items: center; }
+        .ad-nav-link { color: #F5F0E8; opacity: 0.7; text-decoration: none; font-size: 0.9rem; font-family: Georgia, serif; }
+        .ad-nav-link:hover { opacity: 1; }
+        @media (max-width: 760px) {
+          .ad-nav-links { display: none !important; }
+        }
+      `}</style>
+
       {showProfile && <ProfilePanel />}
 
-      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid #1a1a1a", flexWrap: "wrap", gap: "8px" }}>
-        <a href="/" style={{ color: "#C9A84C", fontWeight: "bold", fontSize: "1.2rem", textDecoration: "none" }}>Articles Daily+</a>
+      {/* NAV — same as the homepage */}
+      <nav style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 20px", borderBottom: "1px solid #1a1a1a", flexWrap: "wrap", gap: "8px", position: "sticky", top: 0, background: "#0A0A0A", zIndex: 100 }}>
+        <a href="/" style={{ display: "flex", alignItems: "center", gap: "10px", textDecoration: "none" }}>
+          <img src="/logo.png" alt="Articles Daily+" style={{ height: "34px", width: "34px", objectFit: "contain" }} />
+          <span style={{ color: "#C9A84C", fontWeight: "bold", fontSize: "1.05rem", letterSpacing: "0.05em" }}>Articles Daily+</span>
+        </a>
+
+        <div className="ad-nav-links">
+          <a className="ad-nav-link" href="/#features">Features</a>
+          <a className="ad-nav-link" href="/#pricing">Pricing</a>
+          <a className="ad-nav-link" href="/#testimonials">Reviews</a>
+          <a className="ad-nav-link" href="/#faq">FAQ</a>
+          <a className="ad-nav-link" href="/#feedback">Feedback</a>
+          <a className="ad-nav-link" href="/" style={{ color: "#C9A84C", opacity: 1 }}>← Back to home</a>
+        </div>
+
         <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
           {isAdmin && (
             <span style={{ background: "#1a1a2a", color: "#8888ff", padding: "4px 12px", borderRadius: "20px", fontSize: "0.75rem", border: "1px solid #8888ff44" }}>
@@ -647,16 +703,53 @@ export default function ArticlesPage() {
                 Your plan includes articles from {windowLabel} onward.
               </div>
             )}
+
+            {/* Daily progress strip */}
+            {!loading && articles.length > 0 && (
+              <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "16px 20px", marginBottom: "24px" }}>
+                {user ? (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "10px", gap: "12px", flexWrap: "wrap" }}>
+                      <span style={{ color: "#F5F0E8", fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>
+                        {todayDoneCount} of {articles.length} read today
+                      </span>
+                      {todayDoneCount === articles.length && (
+                        <span style={{ color: "#5a9e5a", fontSize: "0.8rem", fontFamily: "Inter, sans-serif" }}>Today&apos;s set complete. Well done.</span>
+                      )}
+                    </div>
+                    <div style={{ background: "#1a1a1a", borderRadius: "4px", height: "6px" }}>
+                      <div style={{ background: "#C9A84C", height: "6px", borderRadius: "4px", width: `${Math.round((todayDoneCount / articles.length) * 100)}%`, transition: "width 0.4s" }} />
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ color: "#888", fontSize: "0.85rem", fontFamily: "Inter, sans-serif" }}>
+                    <a href="/login" style={{ color: "#C9A84C" }}>Log in</a> to track your progress through today&apos;s articles.
+                  </div>
+                )}
+              </div>
+            )}
+
             {loading ? (
               <div style={{ textAlign: "center", padding: "80px", opacity: 0.4 }}>Loading articles...</div>
             ) : articles.length === 0 ? (
               <div style={{ textAlign: "center", padding: "80px", opacity: 0.4 }}>No articles yet for today. Check back soon!</div>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-                {articles.map((article: any) => (
-                  <ArticleCard key={article.id} article={article} showDelete={true} />
-                ))}
-              </div>
+              (() => {
+                const featured = articles.find((a: any) => a.is_free) ?? articles[0];
+                const rest = articles.filter((a: any) => a.id !== featured.id);
+                return (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                    <ArticleCard article={featured} showDelete={true} showStatus={true} compact={false} />
+                    {rest.length > 0 && (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                        {rest.map((article: any) => (
+                          <ArticleCard key={article.id} article={article} showDelete={true} showStatus={true} compact={true} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
             )}
           </>
         )}
