@@ -256,6 +256,31 @@ function selectKeyIndices(sentences: string[], keyList: string[], paraIndex: num
   return result;
 }
 
+// Live countdown to the end of the free window: midnight IST after the article's date.
+// Mirrors canReadFor() in the articles page: free until article_date + 24 hours (IST).
+function FreeCountdown({ articleDate }: { articleDate: string }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const end = new Date(articleDate + "T00:00:00+05:30").getTime() + 24 * 60 * 60 * 1000;
+  const left = Math.max(0, Math.floor((end - now) / 1000));
+  if (left === 0) return null;
+
+  const hh = String(Math.floor(left / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((left % 3600) / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+
+  return (
+    <span style={{ background: "#131309", border: "1px solid #C9A84C44", color: "#C9A84C", padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", fontWeight: "600", letterSpacing: "0.04em", fontVariantNumeric: "tabular-nums", fontFamily: "Inter, sans-serif" }}>
+      Free until midnight IST · {hh}:{mm}:{ss}
+    </span>
+  );
+}
+
 export default function ArticleDetailPage() {
   const params = useParams();
   const id = params?.id;
@@ -272,6 +297,18 @@ export default function ArticleDetailPage() {
   const [freeExpired, setFreeExpired] = useState(false);
   // This month's real counts for the expired-free message (logged-in readers only)
   const [monthStats, setMonthStats] = useState<{ read: number; attempted: number } | null>(null);
+  // How far the reader has scrolled through the page, from 0 to 1
+  const [scrollProgress, setScrollProgress] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const max = document.documentElement.scrollHeight - document.documentElement.clientHeight;
+      setScrollProgress(max > 0 ? Math.min(1, window.scrollY / max) : 0);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const [readingTime, setReadingTime] = useState<number>(() => {
     if (typeof window === "undefined") return 0;
@@ -1358,7 +1395,18 @@ export default function ArticleDetailPage() {
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,400;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
-      <style>{`body { margin: 0; }`}</style>
+      <style>{`
+        body { margin: 0; }
+        .check-svg circle, .check-svg path { stroke-dasharray: 1; stroke-dashoffset: 1; }
+        .check-svg circle { animation: drawStroke 0.6s ease forwards; }
+        .check-svg path { animation: drawStroke 0.4s ease 0.55s forwards; }
+        @keyframes drawStroke { to { stroke-dashoffset: 0; } }
+        @media (prefers-reduced-motion: reduce) {
+          .check-svg circle, .check-svg path { animation: none; stroke-dashoffset: 0; }
+        }
+      `}</style>
+      {/* Reading progress: a thin gold line that fills as the reader scrolls */}
+      <div aria-hidden="true" style={{ position: "fixed", top: 0, left: 0, right: 0, height: "2px", background: "#C9A84C", transform: `scaleX(${scrollProgress})`, transformOrigin: "left", zIndex: 200, transition: "transform 0.15s linear" }} />
 
       {showLevelUp && levelUpTier && <LevelUpOverlay />}
 
@@ -1420,6 +1468,9 @@ export default function ArticleDetailPage() {
         <article style={{ maxWidth: "700px", margin: "0 auto", padding: "clamp(32px, 5vw, 64px) clamp(16px, 4vw, 40px) 80px" }}>
           <div style={{ display: "flex", gap: "8px", marginBottom: "28px", flexWrap: "wrap" }}>
             <span style={{ background: article.is_free ? (isLightMode ? "#e8f5e8" : "#0f1f0f") : (isLightMode ? "#fff8e6" : "#131309"), color: article.is_free ? "#4a8e4a" : theme.gold, border: "1px solid " + (article.is_free ? "#4a8e4a44" : "#C9A84C44"), padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", fontWeight: "600", letterSpacing: "0.08em" }}>{article.is_free ? "FREE" : "PREMIUM"}</span>
+            {article.is_free && !isSubscribed && !isAdmin && !freeExpired && article.article_date && (
+              <FreeCountdown articleDate={article.article_date} />
+            )}
             <span style={{ background: theme.tagBg, color: theme.tagColor, border: "1px solid " + theme.tagBorder, padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", letterSpacing: "0.05em" }}>{article.genre?.toUpperCase()}</span>
             <span style={{ background: theme.tagBg, color: theme.tagColor, border: "1px solid " + theme.tagBorder, padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem" }}>{article.estimated_read_time} min</span>
             {fkLabel && (
@@ -1604,6 +1655,12 @@ export default function ArticleDetailPage() {
               {inferenceSubmitted && (
                 <>
                   <div style={{ marginTop: "16px", background: answerInfo?.correct ? (isLightMode ? "#edf7ed" : "#1a2a1a") : (isLightMode ? "#fdf0ee" : "#2a1a1a"), border: "1px solid " + (answerInfo?.correct ? "#5a9e5a44" : "#c96a4a44"), borderRadius: "6px", padding: "16px" }}>
+                    {answerInfo?.correct && (
+                      <svg className="check-svg" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true" style={{ display: "block", marginBottom: "10px" }}>
+                        <circle cx="22" cy="22" r="20" fill="none" stroke="#5a9e5a" strokeWidth="2" pathLength="1" />
+                        <path d="M13 23 L19.5 29.5 L31 16" fill="none" stroke="#5a9e5a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" pathLength="1" />
+                      </svg>
+                    )}
                     <div style={{ fontFamily: "Inter, sans-serif", fontWeight: "600", fontSize: "0.85rem", marginBottom: "6px", color: answerInfo?.correct ? "#5a9e5a" : "#c96a4a" }}>
                       {answerInfo?.correct ? "Correct! Well done." : "Not quite. The correct answer is " + String.fromCharCode(65 + (answerInfo?.correct_index ?? 0)) + "."}
                     </div>
