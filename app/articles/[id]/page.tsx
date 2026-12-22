@@ -281,6 +281,40 @@ function FreeCountdown({ articleDate }: { articleDate: string }) {
   );
 }
 
+const SKEL_CSS = `
+.ad-skel{position:relative;overflow:hidden;background:#111;border:1px solid #1e1e1e;border-radius:6px}
+.ad-skel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(201,168,76,0.06) 50%,transparent 60%);transform:translateX(-100%);animation:adSkelSweep 1.8s ease-in-out infinite}
+@keyframes adSkelSweep{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion: reduce){.ad-skel::after{animation:none;display:none}}
+`;
+
+function SkelBar({ w = "100%", h = 14, mb = 0 }: { w?: string; h?: number; mb?: number }) {
+  return <div style={{ width: w, height: h, borderRadius: 4, marginBottom: mb, background: "#1a1a1a" }} />;
+}
+
+function ArticleSkeleton() {
+  return (
+    <div style={{ background: "#0A0A0A", minHeight: "100vh", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
+      <style>{SKEL_CSS}</style>
+      <div className="ad-skel" style={{ height: 56, borderRadius: 0, borderLeft: 0, borderRight: 0, borderTop: 0 }} />
+      <div style={{ maxWidth: 720, margin: "0 auto", padding: "40px 20px" }}>
+        <SkelBar w="30%" h={12} mb={18} />
+        <SkelBar w="88%" h={34} mb={12} />
+        <SkelBar w="62%" h={34} mb={28} />
+        <div className="ad-skel" style={{ padding: 24, display: "flex", flexDirection: "column", gap: 12 }}>
+          <SkelBar w="92%" />
+          <SkelBar w="96%" />
+          <SkelBar w="88%" />
+          <SkelBar w="94%" />
+          <SkelBar w="70%" />
+          <SkelBar w="90%" />
+          <SkelBar w="45%" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function ArticleDetailPage() {
   const params = useParams();
   const id = params?.id;
@@ -931,11 +965,7 @@ export default function ArticleDetailPage() {
     return theme.subtext;
   };
 
-  if (loading) return (
-    <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
-      <div style={{ opacity: 0.4 }}>Loading article...</div>
-    </div>
-  );
+  if (loading) return <ArticleSkeleton />;
 
   if (!article) return (
     <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
