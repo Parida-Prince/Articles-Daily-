@@ -49,6 +49,39 @@ function canReadFor(
   return true;
 }
 
+const SKEL_CSS = `
+.ad-skel{position:relative;overflow:hidden;background:#111;border:1px solid #1e1e1e;border-radius:6px}
+.ad-skel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(201,168,76,0.06) 50%,transparent 60%);transform:translateX(-100%);animation:adSkelSweep 1.8s ease-in-out infinite}
+@keyframes adSkelSweep{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion: reduce){.ad-skel::after{animation:none;display:none}}
+`;
+
+function SkelBar({ w = "100%", h = 14, mb = 0 }: { w?: string; h?: number; mb?: number }) {
+  return <div style={{ width: w, height: h, borderRadius: 4, marginBottom: mb, background: "#1a1a1a" }} />;
+}
+
+function SkelCard({ large = false }: { large?: boolean }) {
+  return (
+    <div className="ad-skel" style={{ padding: large ? 28 : 18, minHeight: large ? 200 : 84, display: "flex", flexDirection: "column", justifyContent: "center" }}>
+      <SkelBar w="30%" h={10} mb={12} />
+      <SkelBar w={large ? "70%" : "60%"} h={large ? 22 : 16} mb={10} />
+      <SkelBar w="45%" h={10} />
+    </div>
+  );
+}
+
+function ArticlesSkeleton({ compact = false }: { compact?: boolean }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <style>{SKEL_CSS}</style>
+      {!compact && <SkelCard large />}
+      <SkelCard />
+      <SkelCard />
+      <SkelCard />
+    </div>
+  );
+}
+
 export default function ArticlesPage() {
   const [articles, setArticles] = useState<any[]>([]);
   const [user, setUser] = useState<any>(null);
@@ -730,7 +763,7 @@ export default function ArticlesPage() {
             )}
 
             {loading ? (
-              <div style={{ textAlign: "center", padding: "80px", opacity: 0.4 }}>Loading articles...</div>
+              <ArticlesSkeleton />
             ) : articles.length === 0 ? (
               <div style={{ textAlign: "center", padding: "80px", opacity: 0.4 }}>No articles yet for today. Check back soon!</div>
             ) : (
@@ -836,9 +869,7 @@ export default function ArticlesPage() {
               </div>
             )}
 
-            {archiveLoading && (
-              <div style={{ textAlign: "center", padding: "60px", opacity: 0.4, fontFamily: "Inter, sans-serif" }}>Loading...</div>
-            )}
+            {archiveLoading && <ArticlesSkeleton compact />}
 
             {fullArchive && !archiveLoading && (archiveDate || archiveGenre) && archiveArticles.length === 0 && (
               <div style={{ textAlign: "center", padding: "60px 20px", opacity: 0.4 }}>
