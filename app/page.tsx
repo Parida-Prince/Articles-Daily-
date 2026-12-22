@@ -193,26 +193,19 @@ export default function HomePage() {
   const [pricingView, setPricingView] = useState<PricingView>("daily");
   const [faqTab, setFaqTab] = useState(0);
   const [swapIndex, setSwapIndex] = useState(0);
-  const [testimonialsVisible, setTestimonialsVisible] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const [activeReview, setActiveReview] = useState(0);
+  const [hovering, setHovering] = useState(false);
   const testimonialsRef = useRef<HTMLElement | null>(null);
+  // The rotation pauses on hover, when the section is off screen, or with reduced motion
+  const paused = hovering || !inView || reduceMotion;
 
-  // Slides the testimonial cards in once the section scrolls into view
   useEffect(() => {
     const el = testimonialsRef.current;
     if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setTestimonialsVisible(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setTestimonialsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold: 0.2 }
-    );
+    setReduceMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting), { threshold: 0.4 });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
@@ -280,8 +273,10 @@ export default function HomePage() {
         .hero-anim-4 { animation-delay: 0.6s; }
         @keyframes swapIn { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: translateY(0); } }
         .swap-word { display: inline-block; animation: swapIn 0.6s ease both; }
-        .testimonial-card { opacity: 0; transform: translateX(60px); transition: opacity 0.7s ease, transform 0.7s ease; }
-        .testimonial-card.in { opacity: 1; transform: translateX(0); }
+        @keyframes spotIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes spotFill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+        .spot-card { animation: spotIn 0.6s ease both; }
+        .spot-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #C9A84C; transform-origin: left; animation: spotFill 7s linear forwards; }
         @media (min-width: 861px) {
           .features-grid { grid-template-columns: repeat(3, 1fr) !important; }
         }
@@ -321,7 +316,8 @@ export default function HomePage() {
           .pricing-toggle button, .faq-tabs button, .plan-card { transition: none !important; }
           .hero-anim { opacity: 1 !important; animation: none !important; transform: none !important; }
           .swap-word { animation: none !important; }
-          .testimonial-card, .testimonial-card.in { opacity: 1 !important; transform: none !important; transition: none !important; }
+          .spot-card { animation: none !important; }
+          .spot-bar { display: none; }
         }
       `}</style>
 
@@ -766,22 +762,61 @@ export default function HomePage() {
       </section>
 
       {/* TESTIMONIALS */}
-      <section ref={testimonialsRef} id="testimonials" style={{ ...sectionStyle, maxWidth: "1000px", scrollMarginTop: "100px" }} className="section-pad">
+      <section
+        ref={testimonialsRef}
+        id="testimonials"
+        onMouseEnter={() => setHovering(true)}
+        onMouseLeave={() => setHovering(false)}
+        style={{ ...sectionStyle, maxWidth: "1000px", scrollMarginTop: "100px" }}
+        className="section-pad"
+      >
         <SectionHead eyebrow="What Aspirants Say">
           Words from the <em style={{ color: GOLD }}>community</em>
         </SectionHead>
-        <div className="testimonials-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
-          {TESTIMONIALS.map((t, i) => (
-            <div
-              key={t.name}
-              className={`testimonial-card${testimonialsVisible ? " in" : ""}`}
-              style={{ ...cardStyle, transitionDelay: testimonialsVisible ? `${i * 0.15}s` : "0s" }}
-            >
-              <p style={{ lineHeight: 1.7, opacity: 0.75, marginBottom: "24px", fontSize: "0.95rem", marginTop: 0 }}>&quot;{t.text}&quot;</p>
-              <div style={{ fontWeight: "bold", fontSize: "0.9rem" }}>{t.name}</div>
-              <div style={{ color: GOLD, fontSize: "0.8rem", marginTop: "4px" }}>{t.tag}</div>
-            </div>
-          ))}
+        <div style={{ ...cardStyle, padding: "clamp(28px, 5vw, 52px)", minHeight: "240px" }}>
+          <div key={activeReview} className="spot-card">
+            <p style={{ lineHeight: 1.8, opacity: 0.85, fontSize: "clamp(1rem, 2.2vw, 1.2rem)", margin: "0 0 28px" }}>
+              &quot;{TESTIMONIALS[activeReview].text}&quot;
+            </p>
+            <div style={{ fontWeight: "bold", fontSize: "1rem" }}>{TESTIMONIALS[activeReview].name}</div>
+            <div style={{ color: GOLD, fontSize: "0.85rem", marginTop: "4px" }}>{TESTIMONIALS[activeReview].tag}</div>
+          </div>
+        </div>
+        <div role="tablist" aria-label="Reviews" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px", marginTop: "24px" }}>
+          {TESTIMONIALS.map((t, i) => {
+            const active = i === activeReview;
+            return (
+              <button
+                key={t.name}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveReview(i)}
+                style={{
+                  position: "relative",
+                  overflow: "hidden",
+                  background: active ? `${GOLD}14` : "transparent",
+                  border: `1px solid ${active ? GOLD : BORDER}`,
+                  color: active ? GOLD : CREAM,
+                  padding: "10px 18px 12px",
+                  borderRadius: "999px",
+                  cursor: "pointer",
+                  fontFamily: "sans-serif",
+                  fontSize: "0.85rem",
+                }}
+              >
+                {t.name}
+                {active && (
+                  <span
+                    key={`bar-${activeReview}`}
+                    className="spot-bar"
+                    style={{ animationPlayState: paused ? "paused" : "running" }}
+                    onAnimationEnd={() => setActiveReview((v) => (v + 1) % TESTIMONIALS.length)}
+                  />
+                )}
+              </button>
+            );
+          })}
         </div>
       </section>
 
