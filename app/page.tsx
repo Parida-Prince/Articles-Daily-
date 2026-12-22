@@ -123,7 +123,7 @@ const TESTIMONIALS = [
   {
     text: "The Articles are top notch. NGL, I struggle a lot with psychology passages, the biggest hurdle was where to get the right article due to this I stopped the idea only to read those articles but youre collection of articles have made my life simpler. Exactly got what I was looking for, I wish I would have joined earlier",
     name: "Shubhang Sinha",
-    tag: "CAT aspirant",
+    tag: "CAT 2025 | IIM Kashipur",
   },
 ];
 
