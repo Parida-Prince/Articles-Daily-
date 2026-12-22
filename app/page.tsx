@@ -778,6 +778,7 @@ export default function HomePage() {
             <p style={{ lineHeight: 1.8, opacity: 0.85, fontSize: "clamp(1rem, 2.2vw, 1.2rem)", margin: "0 0 28px" }}>
               &quot;{TESTIMONIALS[activeReview].text}&quot;
             </p>
+            <div style={{ fontWeight: "bold", fontSize: "1rem" }}>{TESTIMONIALS[activeReview].name}</div>
             <div style={{ color: GOLD, fontSize: "0.85rem", marginTop: "4px" }}>{TESTIMONIALS[activeReview].tag}</div>
           </div>
           <span
