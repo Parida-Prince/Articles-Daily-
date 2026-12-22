@@ -773,50 +773,19 @@ export default function HomePage() {
         <SectionHead eyebrow="What Aspirants Say">
           Words from the <em style={{ color: GOLD }}>community</em>
         </SectionHead>
-        <div style={{ ...cardStyle, padding: "clamp(28px, 5vw, 52px)", minHeight: "240px" }}>
+        <div style={{ ...cardStyle, position: "relative", padding: "clamp(28px, 5vw, 52px)", minHeight: "240px" }}>
           <div key={activeReview} className="spot-card">
             <p style={{ lineHeight: 1.8, opacity: 0.85, fontSize: "clamp(1rem, 2.2vw, 1.2rem)", margin: "0 0 28px" }}>
               &quot;{TESTIMONIALS[activeReview].text}&quot;
             </p>
-            <div style={{ fontWeight: "bold", fontSize: "1rem" }}>{TESTIMONIALS[activeReview].name}</div>
             <div style={{ color: GOLD, fontSize: "0.85rem", marginTop: "4px" }}>{TESTIMONIALS[activeReview].tag}</div>
           </div>
-        </div>
-        <div role="tablist" aria-label="Reviews" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: "10px", marginTop: "24px" }}>
-          {TESTIMONIALS.map((t, i) => {
-            const active = i === activeReview;
-            return (
-              <button
-                key={t.name}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setActiveReview(i)}
-                style={{
-                  position: "relative",
-                  overflow: "hidden",
-                  background: active ? `${GOLD}14` : "transparent",
-                  border: `1px solid ${active ? GOLD : BORDER}`,
-                  color: active ? GOLD : CREAM,
-                  padding: "10px 18px 12px",
-                  borderRadius: "999px",
-                  cursor: "pointer",
-                  fontFamily: "sans-serif",
-                  fontSize: "0.85rem",
-                }}
-              >
-                {t.name}
-                {active && (
-                  <span
-                    key={`bar-${activeReview}`}
-                    className="spot-bar"
-                    style={{ animationPlayState: paused ? "paused" : "running" }}
-                    onAnimationEnd={() => setActiveReview((v) => (v + 1) % TESTIMONIALS.length)}
-                  />
-                )}
-              </button>
-            );
-          })}
+          <span
+            key={`bar-${activeReview}`}
+            className="spot-bar"
+            style={{ animationPlayState: paused ? "paused" : "running" }}
+            onAnimationEnd={() => setActiveReview((v) => (v + 1) % TESTIMONIALS.length)}
+          />
         </div>
       </section>
 
