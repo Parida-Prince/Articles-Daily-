@@ -1,5 +1,5 @@
 ﻿"use client";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 const supabase = createClient(
@@ -103,21 +103,22 @@ const FAQ_TABS = [
   },
 ];
 
+// Quotes are copied word for word from the messages. Names used with permission.
 const TESTIMONIALS = [
   {
-    text: "I have converted MDI-G, IIM Shillong, BITSOM, XIMB, IIM Sambalpur, Cap calls, IIM Amritsar, IIFT-Kolkata. My initial love for reading proliferated due to the articles on Articles Daily+. They are a treasure hunt and truly challenge your intellect and understanding. Thank you Prince!",
+    text: "I have converted MDI-G, IIM SHILLONG, BITSOM, XIMB, IIM Sambalpur, Cap calls, IIM AMRITSAR, IIFT-Kolkata. My initial love for reading proliferated due to the articles on VARC daily. They are a treasure hunt and truly challenge your intellect and understanding. So, they have been helpful in my initial journey. Thank you Prince for the efforts.",
     name: "Richa",
     tag: "MDI-G | IIM Shillong | IIFT Kolkata",
   },
   {
-    text: "This daily article changed everything for me. What started as a simple habit became the backbone of my VARC prep. I owe my 99 percentile in VARC to this one habit.",
-    name: "CAT Aspirant",
+    text: "This daily article changed everything for me. What started as a simple habit became the backbone of my VARC prep. It pushed me out of my comfort zone, made me fall in love with reading again, and trained me to think like the CAT wants you to. I owe my 99 percentile in VARC to this one habit. If you're serious about cracking it, don't think twice — just start. It's worth every penny.",
+    name: "Shiv",
     tag: "99 %ile VARC",
   },
   {
-    text: "I just wanted to say thanks for sharing such great articles on daily basis. The summary of every para is always useful. It's obvious you care about quality.",
-    name: "Articles Daily+ Subscriber",
-    tag: "Active Subscriber",
+    text: "Being an engineer, VARC was honestly the most unpredictable section for me during CAT preparation. Subscribing to Articles Daily turned out to be one of the smartest decisions I made. Consistently reading high quality articles across diverse genres improved my comprehension, focus, reading stamina, and comfort with abstract topics, which is exactly what CAT VARC demands. I eventually scored 98.47 percentile in CAT 2025, received calls from all baby and new IIMs, SIBM Pune, and my best IIM K, IIM C. Definitely recommended.",
+    name: "Kunal Priyadarshi",
+    tag: "CAT 2025 · 98.47 %ile",
   },
 ];
 
@@ -187,6 +188,29 @@ export default function HomePage() {
   const [pricingView, setPricingView] = useState<PricingView>("daily");
   const [faqTab, setFaqTab] = useState(0);
   const [swapIndex, setSwapIndex] = useState(0);
+  const [testimonialsVisible, setTestimonialsVisible] = useState(false);
+  const testimonialsRef = useRef<HTMLElement | null>(null);
+
+  // Slides the testimonial cards in once the section scrolls into view
+  useEffect(() => {
+    const el = testimonialsRef.current;
+    if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTestimonialsVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setTestimonialsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   // Rotates the hero word every 2.5 seconds. Skipped when reduce motion is on.
   useEffect(() => {
@@ -251,6 +275,8 @@ export default function HomePage() {
         .hero-anim-4 { animation-delay: 0.6s; }
         @keyframes swapIn { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: translateY(0); } }
         .swap-word { display: inline-block; animation: swapIn 0.6s ease both; }
+        .testimonial-card { opacity: 0; transform: translateX(60px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .testimonial-card.in { opacity: 1; transform: translateX(0); }
         @media (min-width: 861px) {
           .features-grid { grid-template-columns: repeat(3, 1fr) !important; }
         }
@@ -290,6 +316,7 @@ export default function HomePage() {
           .pricing-toggle button, .faq-tabs button, .plan-card { transition: none !important; }
           .hero-anim { opacity: 1 !important; animation: none !important; transform: none !important; }
           .swap-word { animation: none !important; }
+          .testimonial-card, .testimonial-card.in { opacity: 1 !important; transform: none !important; transition: none !important; }
         }
       `}</style>
 
@@ -734,13 +761,17 @@ export default function HomePage() {
       </section>
 
       {/* TESTIMONIALS */}
-      <section id="testimonials" style={{ ...sectionStyle, maxWidth: "1000px", scrollMarginTop: "100px" }} className="section-pad">
+      <section ref={testimonialsRef} id="testimonials" style={{ ...sectionStyle, maxWidth: "1000px", scrollMarginTop: "100px" }} className="section-pad">
         <SectionHead eyebrow="What Aspirants Say">
           Words from the <em style={{ color: GOLD }}>community</em>
         </SectionHead>
         <div className="testimonials-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "20px" }}>
-          {TESTIMONIALS.map((t) => (
-            <div key={t.name} style={cardStyle}>
+          {TESTIMONIALS.map((t, i) => (
+            <div
+              key={t.name}
+              className={`testimonial-card${testimonialsVisible ? " in" : ""}`}
+              style={{ ...cardStyle, transitionDelay: testimonialsVisible ? `${i * 0.15}s` : "0s" }}
+            >
               <p style={{ lineHeight: 1.7, opacity: 0.75, marginBottom: "24px", fontSize: "0.95rem", marginTop: 0 }}>&quot;{t.text}&quot;</p>
               <div style={{ fontWeight: "bold", fontSize: "0.9rem" }}>{t.name}</div>
               <div style={{ color: GOLD, fontSize: "0.8rem", marginTop: "4px" }}>{t.tag}</div>
