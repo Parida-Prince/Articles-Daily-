@@ -14,6 +14,8 @@ const CARD = "#111111";
 const BORDER = "#1e1e1e";
 const TELEGRAM_URL = "https://t.me/ArticlesDailyCATMBAVARCgroup";
 const INSTAGRAM_URL = "https://www.instagram.com/articlesdaily_cat";
+// Words that rotate in the gold line of the hero headline
+const SWAP_WORDS = ["differently", "closely", "for the argument", "with intent"];
 
 const NAV_LINKS = [
   { label: "Features", href: "#features" },
@@ -184,6 +186,14 @@ export default function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [pricingView, setPricingView] = useState<PricingView>("daily");
   const [faqTab, setFaqTab] = useState(0);
+  const [swapIndex, setSwapIndex] = useState(0);
+
+  // Rotates the hero word every 2.5 seconds. Skipped when reduce motion is on.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setInterval(() => setSwapIndex((i) => (i + 1) % SWAP_WORDS.length), 2500);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setLoggedIn(!!data.session?.user));
@@ -233,6 +243,14 @@ export default function HomePage() {
         .feature-preview { background: #0A0A0A; border: 1px solid #1e1e1e; border-radius: 8px; padding: 12px; margin-top: 18px; }
         .pricing-toggle button, .faq-tabs button { transition: background 0.2s ease, color 0.2s ease; }
         .plan-card { transition: opacity 0.25s ease, border-color 0.25s ease; }
+        @keyframes heroRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        .hero-anim { opacity: 0; animation: heroRise 0.8s ease forwards; }
+        .hero-anim-1 { animation-delay: 0.1s; }
+        .hero-anim-2 { animation-delay: 0.25s; }
+        .hero-anim-3 { animation-delay: 0.45s; }
+        .hero-anim-4 { animation-delay: 0.6s; }
+        @keyframes swapIn { from { opacity: 0; transform: translateY(0.45em); } to { opacity: 1; transform: translateY(0); } }
+        .swap-word { display: inline-block; animation: swapIn 0.6s ease both; }
         @media (min-width: 861px) {
           .features-grid { grid-template-columns: repeat(3, 1fr) !important; }
         }
@@ -270,6 +288,8 @@ export default function HomePage() {
         @media (prefers-reduced-motion: reduce) {
           html { scroll-behavior: auto; }
           .pricing-toggle button, .faq-tabs button, .plan-card { transition: none !important; }
+          .hero-anim { opacity: 1 !important; animation: none !important; transform: none !important; }
+          .swap-word { animation: none !important; }
         }
       `}</style>
 
@@ -338,19 +358,22 @@ export default function HomePage() {
 
       {/* HERO */}
       <section className="hero-section" style={{ maxWidth: "860px", margin: "0 auto", padding: "110px 40px 90px", textAlign: "center" }}>
-        <div style={{ display: "inline-block", background: "#1a1a1a", border: `1px solid ${GOLD}33`, color: GOLD, padding: "6px 16px", borderRadius: "20px", fontSize: "0.78rem", letterSpacing: "0.15em", marginBottom: "32px", fontFamily: "sans-serif" }}>
+        <div className="hero-anim hero-anim-1" style={{ display: "inline-block", background: "#1a1a1a", border: `1px solid ${GOLD}33`, color: GOLD, padding: "6px 16px", borderRadius: "20px", fontSize: "0.78rem", letterSpacing: "0.15em", marginBottom: "32px", fontFamily: "sans-serif" }}>
           CAT &middot; MBA &middot; VARC PREPARATION
         </div>
-        <h1 className="hero-h1" style={{ fontSize: "clamp(2.2rem, 6vw, 4.5rem)", lineHeight: 1.1, margin: "0 0 26px", fontWeight: "normal" }}>
+        <h1 className="hero-h1 hero-anim hero-anim-2" style={{ fontSize: "clamp(2.2rem, 6vw, 4.5rem)", lineHeight: 1.1, margin: "0 0 26px", fontWeight: "normal" }}>
           Most CAT aspirants read.
           <br />
-          <em style={{ color: GOLD }}>Top scorers read differently.</em>
+          <em style={{ color: GOLD }}>
+            Top scorers read{" "}
+            <span key={swapIndex} className="swap-word">{SWAP_WORDS[swapIndex]}</span>.
+          </em>
         </h1>
-        <p className="hero-p" style={{ fontSize: "1.1rem", opacity: 0.75, maxWidth: "600px", margin: "0 auto 44px", lineHeight: 1.7 }}>
+        <p className="hero-p hero-anim hero-anim-3" style={{ fontSize: "1.1rem", opacity: 0.75, maxWidth: "600px", margin: "0 auto 44px", lineHeight: 1.7 }}>
           Four CAT-level RC passages every day, with paragraph breakdowns, author tone, word meanings and a daily inference challenge.
           From <strong style={{ color: GOLD }}>₹1.1/day</strong> on the Full-Year Pack.
         </p>
-        <div className="hero-buttons" style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap", marginBottom: "20px" }}>
+        <div className="hero-buttons hero-anim hero-anim-4" style={{ display: "flex", gap: "16px", justifyContent: "center", flexWrap: "wrap", marginBottom: "20px" }}>
           <a href="/articles" style={{ background: GOLD, color: BLACK, padding: "16px 36px", borderRadius: "4px", textDecoration: "none", fontWeight: "bold", fontSize: "1.05rem" }}>
             Read Today&apos;s Articles
           </a>
