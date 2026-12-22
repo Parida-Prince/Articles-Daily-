@@ -265,6 +265,9 @@ export default function HomePage() {
         .feature-preview { background: #0A0A0A; border: 1px solid #1e1e1e; border-radius: 8px; padding: 12px; margin-top: 18px; }
         .pricing-toggle button, .faq-tabs button { transition: background 0.2s ease, color 0.2s ease; }
         .plan-card { transition: opacity 0.25s ease, border-color 0.25s ease; }
+        .sheen-btn { position: relative; overflow: hidden; }
+        .sheen-btn::after { content: ""; position: absolute; top: 0; left: -75%; width: 50%; height: 100%; background: linear-gradient(120deg, transparent, rgba(255,255,255,0.35), transparent); animation: planSheen 5s ease-in-out infinite; pointer-events: none; }
+        @keyframes planSheen { 0%, 40% { left: -75%; } 100% { left: 125%; } }
         @keyframes heroRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
         .hero-anim { opacity: 0; animation: heroRise 0.8s ease forwards; }
         .hero-anim-1 { animation-delay: 0.1s; }
@@ -318,6 +321,7 @@ export default function HomePage() {
           .swap-word { animation: none !important; }
           .spot-card { animation: none !important; }
           .spot-bar { display: none; }
+          .sheen-btn::after { display: none; }
         }
       `}</style>
 
@@ -738,6 +742,7 @@ export default function HomePage() {
 
                 <a
                   href="/subscribe"
+                  className={plan.badge ? "sheen-btn" : undefined}
                   style={{
                     display: "block",
                     background: highlighted ? GOLD : "transparent",
