@@ -99,18 +99,22 @@ export async function POST(req: Request) {
   // One attempt per student per article. If one exists, keep its result.
   const { data: existing } = await supabaseAdmin
     .from("article_leaderboard")
-    .select("id, inference_correct, trap_fell_for")
+    .select("id, inference_correct, trap_fell_for, chosen_option")
     .eq("article_id", article.id)
     .eq("user_id", user.id)
     .maybeSingle();
 
   let correct: boolean;
   let trapFellFor: string | null = null;
+  // The option the reader actually saved; the first answer is the one that counts
+  let savedChoice: number | null = null;
   if (existing) {
     correct = !!existing.inference_correct;
     trapFellFor = existing.trap_fell_for ?? null;
+    savedChoice = existing.chosen_option ?? null;
   } else {
     correct = choice === article.inference_answer;
+    savedChoice = choice;
     trapFellFor = correct || !Array.isArray(article.inference_traps)
       ? null
       : (article.inference_traps[choice] ?? null);
@@ -128,6 +132,7 @@ export async function POST(req: Request) {
       fk_score: fk,
       estimated_read_time_mins: article.estimated_read_time ?? 4,
       question_type: article.inference_question_type ?? null,
+      chosen_option: choice,
       // The trap tag for the option the reader chose; null when correct or when no tags exist
       trap_fell_for: trapFellFor,
     });
@@ -151,5 +156,6 @@ export async function POST(req: Request) {
     vrs_score: vrsScore,
     already_attempted: !!existing,
     trap_fell_for: correct ? null : trapFellFor,
+    choice: savedChoice,
   });
 }

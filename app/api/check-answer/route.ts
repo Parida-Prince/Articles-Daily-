@@ -61,7 +61,7 @@ export async function POST(req: Request) {
   }
   const { data: attempt } = await supabaseAdmin
     .from("article_leaderboard")
-    .select("inference_correct, trap_fell_for")
+    .select("inference_correct, trap_fell_for, chosen_option")
     .eq("article_id", articleId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -75,5 +75,6 @@ export async function POST(req: Request) {
     correct_index: article.inference_answer,
     explanation: article.inference_explanation,
     trap_fell_for: attempt.trap_fell_for ?? null,
+    choice: attempt.chosen_option ?? null,
   });
 }

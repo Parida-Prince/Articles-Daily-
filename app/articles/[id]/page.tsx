@@ -706,7 +706,7 @@ export default function ArticleDetailPage() {
           // Returning student: the server reveals the correct answer for their own attempt
           const revealed = await checkAnswer(art.id, 1, null);
           setAnswerInfo(revealed);
-          setSelectedOption(existing.inference_correct ? (revealed?.correct_index ?? -1) : -1);
+          setSelectedOption(revealed?.choice ?? -1);
           setButtonUnlocked(true);
           await loadLeaderboard(art.id, art.is_free, currentUser.id, subscribed, art.article_date);
           setShowLeaderboard(true);
@@ -908,6 +908,7 @@ export default function ArticleDetailPage() {
     setAnswerInfo(info);
     setInferenceSubmitted(true);
     setSubmitting(false);
+    if (typeof info.choice === "number") setSelectedOption(info.choice);
     if (typeof info.vrs_score === "number") applyVRS(info.vrs_score, user.id);
 
     await loadLeaderboard(article.id, article.is_free, user.id, isSubscribed, article.article_date);
