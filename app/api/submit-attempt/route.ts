@@ -82,7 +82,7 @@ export async function POST(req: Request) {
 
   const { data: article } = await supabaseAdmin
     .from("articles")
-    .select("id, is_free, article_date, genre, estimated_read_time, body, inference_answer, inference_explanation")
+    .select("id, is_free, article_date, genre, estimated_read_time, body, inference_answer, inference_explanation, inference_traps, inference_question_type")
     .eq("id", articleId)
     .single();
   if (!article) {
@@ -122,6 +122,11 @@ export async function POST(req: Request) {
       article_date: article.article_date,
       fk_score: fk,
       estimated_read_time_mins: article.estimated_read_time ?? 4,
+      question_type: article.inference_question_type ?? null,
+      // The trap tag for the option the reader chose; null when correct or when no tags exist
+      trap_fell_for: correct || !Array.isArray(article.inference_traps)
+        ? null
+        : (article.inference_traps[choice] ?? null),
     });
     if (insertError) {
       return NextResponse.json({ error: "Could not save attempt" }, { status: 500 });

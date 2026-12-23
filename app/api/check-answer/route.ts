@@ -21,7 +21,7 @@ export async function POST(req: Request) {
 
   const { data: article } = await supabaseAdmin
     .from("articles")
-    .select("id, is_free, article_date, inference_answer, inference_explanation, inference_answer_2, inference_explanation_2")
+    .select("id, is_free, article_date, inference_answer, inference_explanation, inference_answer_2, inference_explanation_2, inference_traps")
     .eq("id", articleId)
     .single();
 
@@ -41,10 +41,17 @@ export async function POST(req: Request) {
     const question = body?.question === 2 ? 2 : 1;
     const correctIndex = question === 2 ? article.inference_answer_2 : article.inference_answer;
     const explanation = question === 2 ? article.inference_explanation_2 : article.inference_explanation;
+    const correct = body.choice === correctIndex;
+    // Only a wrong Q1 choice gets a trap tag back, and only the tag for the option chosen
+    const trapFellFor =
+      !correct && question === 1 && Array.isArray(article.inference_traps)
+        ? (article.inference_traps[body.choice] ?? null)
+        : null;
     return NextResponse.json({
-      correct: body.choice === correctIndex,
+      correct,
       correct_index: correctIndex,
       explanation,
+      trap_fell_for: trapFellFor,
     });
   }
 
@@ -54,7 +61,7 @@ export async function POST(req: Request) {
   }
   const { data: attempt } = await supabaseAdmin
     .from("article_leaderboard")
-    .select("inference_correct")
+    .select("inference_correct, trap_fell_for")
     .eq("article_id", articleId)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -67,5 +74,6 @@ export async function POST(req: Request) {
     correct: attempt.inference_correct,
     correct_index: article.inference_answer,
     explanation: article.inference_explanation,
+    trap_fell_for: attempt.trap_fell_for ?? null,
   });
 }

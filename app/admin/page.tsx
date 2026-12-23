@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useState, useEffect } from "react";
 import { createClient } from "@supabase/supabase-js";
 
@@ -451,9 +451,19 @@ export default function AdminPage() {
                   inference_answer: article.inference_answer ?? null,
                   inference_explanation: article.inference_explanation?.trim() || null,
                   scan_mode_sentences: article.scan_mode_sentences || null,
+                  inference_question_type: article.inference_question_type?.trim() || null,
+                  inference_traps: article.inference_traps || null,
+                  inference_question_2: article.inference_question_2?.trim() || null,
+                  inference_options_2: article.inference_options_2 || null,
+                  inference_answer_2: article.inference_answer_2 ?? null,
+                  inference_explanation_2: article.inference_explanation_2?.trim() || null,
                 };
                 if (!payload.title || !payload.body || !payload.article_date) {
                   errors.push(`${article.title || "Unknown"}: missing title, body or date`);
+                  continue;
+                }
+                if (payload.inference_traps && payload.inference_options && (payload.inference_traps as any[]).length !== (payload.inference_options as any[]).length) {
+                  errors.push(`${article.title || "Unknown"}: inference_traps has ${(payload.inference_traps as any[]).length} items but there are ${(payload.inference_options as any[]).length} options`);
                   continue;
                 }
                 const { error } = await supabase.from("articles").insert([payload]);

@@ -12,10 +12,11 @@ const PREMIUM_FIELDS = [
   "inference_question_2", "inference_options_2",
 ];
 
-// Answers and explanations never leave the server
+// Answers, explanations and trap tags never leave the server
 const SECRET_FIELDS = [
   "inference_answer", "inference_explanation",
   "inference_answer_2", "inference_explanation_2",
+  "inference_traps",
 ];
 
 export async function GET(req: Request) {
