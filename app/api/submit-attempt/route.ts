@@ -99,16 +99,21 @@ export async function POST(req: Request) {
   // One attempt per student per article. If one exists, keep its result.
   const { data: existing } = await supabaseAdmin
     .from("article_leaderboard")
-    .select("id, inference_correct")
+    .select("id, inference_correct, trap_fell_for")
     .eq("article_id", article.id)
     .eq("user_id", user.id)
     .maybeSingle();
 
   let correct: boolean;
+  let trapFellFor: string | null = null;
   if (existing) {
     correct = !!existing.inference_correct;
+    trapFellFor = existing.trap_fell_for ?? null;
   } else {
     correct = choice === article.inference_answer;
+    trapFellFor = correct || !Array.isArray(article.inference_traps)
+      ? null
+      : (article.inference_traps[choice] ?? null);
     const fk = getFleschKincaid(article.body) ?? 55;
     const displayName = profile?.display_name ?? (user.email ?? "reader").split("@")[0];
     const { error: insertError } = await supabaseAdmin.from("article_leaderboard").insert({
@@ -124,9 +129,7 @@ export async function POST(req: Request) {
       estimated_read_time_mins: article.estimated_read_time ?? 4,
       question_type: article.inference_question_type ?? null,
       // The trap tag for the option the reader chose; null when correct or when no tags exist
-      trap_fell_for: correct || !Array.isArray(article.inference_traps)
-        ? null
-        : (article.inference_traps[choice] ?? null),
+      trap_fell_for: trapFellFor,
     });
     if (insertError) {
       return NextResponse.json({ error: "Could not save attempt" }, { status: 500 });
@@ -147,5 +150,6 @@ export async function POST(req: Request) {
     explanation: article.inference_explanation,
     vrs_score: vrsScore,
     already_attempted: !!existing,
+    trap_fell_for: correct ? null : trapFellFor,
   });
 }

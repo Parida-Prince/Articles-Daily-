@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { useParams } from "next/navigation";
@@ -281,6 +281,14 @@ function FreeCountdown({ articleDate }: { articleDate: string }) {
   );
 }
 
+// Plain-English labels for the four distractor types the generator uses
+const TRAP_INFO: Record<string, { name: string; hint: string }> = {
+  scope_creep: { name: "Scope Creep", hint: "The option starts with something the author said, then goes one step further than the author did." },
+  mirror_trap: { name: "Mirror Trap", hint: "The option uses the author's words but reverses the direction of the cause or relationship." },
+  outside_logic: { name: "Plausible Outside Logic", hint: "The option sounds reasonable, but nothing in the passage supports it." },
+  true_irrelevant: { name: "True But Irrelevant", hint: "The option is accurate to the passage, but it does not answer the question asked." },
+};
+
 const SKEL_CSS = `
 .ad-skel{position:relative;overflow:hidden;background:#111;border:1px solid #1e1e1e;border-radius:6px}
 .ad-skel::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(201,168,76,0.06) 50%,transparent 60%);transform:translateX(-100%);animation:adSkelSweep 1.8s ease-in-out infinite}
@@ -386,6 +394,8 @@ export default function ArticleDetailPage() {
   // Answer info from the server (correct index + explanation), filled after a check
   const [answerInfo, setAnswerInfo] = useState<any>(null);
   const [answerInfo2, setAnswerInfo2] = useState<any>(null);
+  // Options the reader has crossed out with the ✕ toggle (question 1 only)
+  const [struckOptions, setStruckOptions] = useState<number[]>([]);
   // True while a submit is in flight, so extra clicks are ignored
   const [submitting, setSubmitting] = useState(false);
   const [submitting2, setSubmitting2] = useState(false);
@@ -1665,14 +1675,27 @@ export default function ArticleDetailPage() {
                   } else if (isSelected) {
                     bg = theme.quizActive; border = "1px solid " + theme.gold; color = theme.gold;
                   }
+                  const struck = struckOptions.includes(i);
+                  const crossed = struck && !inferenceSubmitted;
                   return (
-                    <button key={i} onClick={() => !inferenceSubmitted && setSelectedOption(i)}
-                      style={{ background: bg, border, color, padding: "12px 16px", borderRadius: "6px", cursor: inferenceSubmitted ? "default" : "pointer", fontSize: "0.9rem", fontFamily: "Inter, sans-serif", textAlign: "left", display: "flex", gap: "12px", alignItems: "flex-start", transition: "all 0.2s" }}>
-                      <span style={{ fontWeight: "700", minWidth: "20px" }}>{String.fromCharCode(65 + i)}.</span>
-                      <span>{opt}</span>
-                      {inferenceSubmitted && isCorrect && <span style={{ marginLeft: "auto" }}>✓</span>}
-                      {inferenceSubmitted && isSelected && !isCorrect && <span style={{ marginLeft: "auto" }}>✗</span>}
-                    </button>
+                    <div key={i} style={{ display: "flex", gap: "8px", alignItems: "stretch" }}>
+                      <button onClick={() => !inferenceSubmitted && setSelectedOption(i)}
+                        style={{ background: bg, border, color, padding: "12px 16px", borderRadius: "6px", cursor: inferenceSubmitted ? "default" : "pointer", fontSize: "0.9rem", fontFamily: "Inter, sans-serif", textAlign: "left", display: "flex", gap: "12px", alignItems: "flex-start", transition: "all 0.2s", flex: 1, minWidth: 0, opacity: crossed ? 0.4 : 1 }}>
+                        <span style={{ fontWeight: "700", minWidth: "20px" }}>{String.fromCharCode(65 + i)}.</span>
+                        <span style={{ textDecoration: crossed ? "line-through" : "none" }}>{opt}</span>
+                        {inferenceSubmitted && isCorrect && <span style={{ marginLeft: "auto" }}>✓</span>}
+                        {inferenceSubmitted && isSelected && !isCorrect && <span style={{ marginLeft: "auto" }}>✗</span>}
+                      </button>
+                      {!inferenceSubmitted && (
+                        <button type="button"
+                          aria-label={struck ? "Restore this option" : "Cross out this option"}
+                          title={struck ? "Restore" : "Cross out"}
+                          onClick={() => setStruckOptions(s => s.includes(i) ? s.filter(x => x !== i) : [...s, i])}
+                          style={{ background: struck ? "#C9A84C22" : "transparent", border: "1px solid " + (struck ? "#C9A84C" : "#333"), color: struck ? theme.gold : theme.subtext, width: "36px", borderRadius: "6px", cursor: "pointer", flexShrink: 0, fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>
+                          ✕
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -1696,6 +1719,14 @@ export default function ArticleDetailPage() {
                     </div>
                     {answerInfo?.explanation && (
                       <p style={{ opacity: 0.8, fontSize: "0.85rem", lineHeight: 1.6, margin: 0, color: theme.text, fontFamily: "Inter, sans-serif" }}>{answerInfo.explanation}</p>
+                    )}
+                    {!answerInfo?.correct && answerInfo?.trap_fell_for && TRAP_INFO[answerInfo.trap_fell_for] && (
+                      <div style={{ marginTop: "12px", paddingTop: "12px", borderTop: "1px solid #c96a4a33" }}>
+                        <div style={{ fontFamily: "Inter, sans-serif", fontSize: "0.68rem", fontWeight: "600", letterSpacing: "0.12em", color: "#c96a4a", marginBottom: "4px" }}>
+                          TRAP: {TRAP_INFO[answerInfo.trap_fell_for].name.toUpperCase()}
+                        </div>
+                        <p style={{ opacity: 0.8, fontSize: "0.82rem", lineHeight: 1.55, margin: 0, color: theme.text, fontFamily: "Inter, sans-serif" }}>{TRAP_INFO[answerInfo.trap_fell_for].hint}</p>
+                      </div>
                     )}
                   </div>
                   {showLeaderboard && <LeaderboardPanel />}
