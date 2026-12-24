@@ -10,6 +10,14 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !TELEGRAM_BOT_TOKEN || !TELEG
   throw new Error("Missing one or more required environment variables.");
 }
 
+// Helper: Escape characters that break Telegram HTML parse_mode
+function escapeHtml(str = "") {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
 // 1. Clean SUPABASE_URL (removes trailing slashes or accidental /rest/v1)
 const baseUrl = SUPABASE_URL.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
 
@@ -50,32 +58,39 @@ if (!Array.isArray(articles) || articles.length === 0) {
 
 // 5. Identify Free Read vs. 3 Locked Reads
 const freeArticle = articles.find((a) => a.is_free === true) || articles[0];
-const lockedSources = articles
+const lockedBullets = articles
   .filter((a) => a !== freeArticle)
-  .map((a) => a.source)
-  .join(" • ");
+  .map((a) => `• ${escapeHtml(a.source)}`)
+  .join("\n");
 
 const readTime = freeArticle.estimated_read_time || 4;
-const teaser = freeArticle.passage_conclusion;
+const genre = escapeHtml(freeArticle.genre);
+const source = escapeHtml(freeArticle.source);
+const teaser = escapeHtml(freeArticle.passage_conclusion);
 
-// 6. Format the Daily VARC Read post (clean text; links move to buttons below)
+// 6. Format Option 1: The Editorial Dispatch (Telegram HTML)
 const message = [
-  `⚡ Daily VARC Read | ${displayDate}`,
+  `<b>ARTICLES DAILY+ · ${displayDate}</b>`,
   ``,
-  `🆓 FREE READ — ${freeArticle.genre} | ${freeArticle.source}`,
-  `${teaser} Read the ${readTime}-min passage & test your inference accuracy.`,
+  `<b>FREE READ — ${genre}</b>`,
+  `<i>${source} · ${readTime} min read</i>`,
   ``,
-  `🔒 Locked in Articles Daily+ (3 more reads today):`,
-  `${lockedSources}`,
+  `<blockquote>${teaser}</blockquote>`,
+  ``,
+  `<i>Test your inference accuracy on today's passage below.</i>`,
+  ``,
+  `<b>Also in today's edition:</b>`,
+  lockedBullets,
 ].join("\n");
 
-// 7. Send to Telegram with stacked inline buttons
+// 7. Send to Telegram with HTML formatting & stacked inline buttons
 const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
     chat_id: TELEGRAM_CHAT_ID.trim(),
     text: message,
+    parse_mode: "HTML",
     disable_web_page_preview: true,
     reply_markup: {
       inline_keyboard: [
@@ -100,4 +115,4 @@ if (!tgRes.ok) {
   throw new Error(`Telegram error (${tgRes.status}): ${await tgRes.text()}`);
 }
 
-console.log(`Successfully posted Daily VARC Read with buttons for ${todayISO}.`);
+console.log(`Successfully posted Editorial Dispatch for ${todayISO}.`);
