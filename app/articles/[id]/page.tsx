@@ -1,5 +1,5 @@
-"use client";
-import { useEffect, useState, useRef, useMemo } from "react";
+﻿"use client";
+import { useEffect, useLayoutEffect, useState, useRef, useMemo } from "react";
 import { createClient } from "@supabase/supabase-js";
 import { useParams } from "next/navigation";
 
@@ -341,6 +341,75 @@ export default function ArticleDetailPage() {
   const [monthStats, setMonthStats] = useState<{ read: number; attempted: number } | null>(null);
   // How far the reader has scrolled through the page, from 0 to 1
   const [scrollProgress, setScrollProgress] = useState(0);
+  // Split-pane layout: true on desktop (1180px and up), false on tablet and mobile
+  const [isWide, setIsWide] = useState(false);
+  // Mobile and tablet view: the passage or the questions
+  const [mobileView, setMobileView] = useState<"passage" | "questions">("passage");
+  const savedScrollRef = useRef<Record<string, number>>({ passage: 0, questions: 0 });
+  const leftPaneRef = useRef<HTMLDivElement>(null);
+  // Reading comfort: text size (0.9 to 1.3) and passage theme (false = Obsidian, true = Warm Paper)
+  const [fontScale, setFontScale] = useState(1);
+  const [paperTheme, setPaperTheme] = useState(false);
+  const [navH, setNavH] = useState(0);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1180px)");
+    const update = () => setIsWide(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    const measure = () => {
+      const nav = document.querySelector("nav");
+      setNavH(nav ? (nav as HTMLElement).offsetHeight : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [article]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("ad_reader_prefs") || "{}");
+      if (typeof saved.fontScale === "number") setFontScale(Math.min(1.3, Math.max(0.9, saved.fontScale)));
+      if (typeof saved.paper === "boolean") setPaperTheme(saved.paper);
+    } catch {}
+  }, []);
+
+  // Restores the scroll position of the view you are returning to (mobile and tablet only)
+  useLayoutEffect(() => {
+    if (isWide) return;
+    window.scrollTo(0, savedScrollRef.current[mobileView] ?? 0);
+  }, [mobileView, isWide]);
+
+  const switchView = (v: "passage" | "questions") => {
+    if (v === mobileView) return;
+    savedScrollRef.current[mobileView] = window.scrollY;
+    setMobileView(v);
+  };
+
+  const savePrefs = (f: number, p: boolean) => {
+    try { localStorage.setItem("ad_reader_prefs", JSON.stringify({ fontScale: f, paper: p })); } catch {}
+  };
+  const changeFont = (delta: number) => {
+    const n = Math.round(Math.min(1.3, Math.max(0.9, fontScale + delta)) * 10) / 10;
+    setFontScale(n);
+    savePrefs(n, paperTheme);
+  };
+  const changePaper = (on: boolean) => {
+    setPaperTheme(on);
+    savePrefs(fontScale, on);
+  };
+
+  // In split view the passage scrolls inside its own pane, so progress is read from that pane
+  const handleLeftScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    if (!isWide) return;
+    const el = e.currentTarget;
+    const max = el.scrollHeight - el.clientHeight;
+    setScrollProgress(max > 0 ? Math.min(1, el.scrollTop / max) : 0);
+  };
 
   useEffect(() => {
     const onScroll = () => {
@@ -758,10 +827,17 @@ export default function ArticleDetailPage() {
     const handleScroll = () => {
       if (!articleBodyRef.current) return;
       const rect = articleBodyRef.current.getBoundingClientRect();
+      // A hidden passage (mobile questions view) has height 0 and must not count as read
+      if (rect.height === 0) return;
       if (rect.bottom <= window.innerHeight * 1.15) setScrollDepthReached(true);
     };
+    const pane = leftPaneRef.current;
     window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
+    pane?.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+      pane?.removeEventListener("scroll", handleScroll);
+    };
   }, [scrollDepthReached, showInference, article]);
 
   // Saves the session when the reader leaves the page after 30+ seconds.
@@ -977,6 +1053,20 @@ export default function ArticleDetailPage() {
   };
 
   if (loading) return <ArticleSkeleton />;
+
+  const paneH = isWide ? `calc(100vh - ${navH}px)` : undefined;
+  const articleStyle: React.CSSProperties = isWide
+    ? { maxWidth: 1320, margin: "0 auto", padding: "0 clamp(24px, 3vw, 40px)" }
+    : { maxWidth: 700, margin: "0 auto" };
+  const gridStyle: React.CSSProperties = isWide
+    ? { display: "grid", gridTemplateColumns: "58fr 42fr", height: paneH }
+    : {};
+  const leftPaneStyle: React.CSSProperties = isWide
+    ? { height: paneH, overflowY: "auto", padding: "48px 40px 80px 0", minWidth: 0 }
+    : { display: mobileView === "passage" ? "block" : "none", padding: "clamp(32px, 5vw, 64px) clamp(16px, 4vw, 40px) 80px" };
+  const rightPaneStyle: React.CSSProperties = isWide
+    ? { height: paneH, overflowY: "auto", padding: "48px 0 80px 40px", borderLeft: "1px solid " + theme.border, minWidth: 0 }
+    : { display: mobileView === "questions" ? "block" : "none", padding: "24px clamp(16px, 4vw, 40px) 80px" };
 
   if (!article) return (
     <div style={{ background: "#0A0A0A", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: "#F5F0E8", fontFamily: "Georgia, serif" }}>
@@ -1506,7 +1596,20 @@ export default function ArticleDetailPage() {
 
         {showProfile && <ProfilePanel />}
 
-        <article style={{ maxWidth: "700px", margin: "0 auto", padding: "clamp(32px, 5vw, 64px) clamp(16px, 4vw, 40px) 80px" }}>
+        <article style={articleStyle}>
+          {/* Mobile and tablet: sticky Passage | Questions switcher, under the navbar */}
+          {!isWide && (
+            <div style={{ position: "sticky", top: navH, zIndex: 90, background: theme.bg, borderBottom: "1px solid " + theme.border, padding: "10px clamp(16px, 4vw, 40px)", display: "flex", gap: "8px" }}>
+              {(["passage", "questions"] as const).map(v => (
+                <button key={v} onClick={() => switchView(v)} style={{ flex: 1, padding: "10px", borderRadius: "6px", border: "1px solid " + (mobileView === v ? "#C9A84C" : theme.border), background: mobileView === v ? "#C9A84C" : "transparent", color: mobileView === v ? "#0A0A0A" : theme.subtext, fontFamily: "Inter, sans-serif", fontSize: "0.85rem", fontWeight: "600", cursor: "pointer" }}>
+                  {v === "passage" ? "Passage" : "Questions"}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div style={gridStyle}>
+          <div ref={leftPaneRef} onScroll={handleLeftScroll} style={leftPaneStyle}>
           <div style={{ display: "flex", gap: "8px", marginBottom: "28px", flexWrap: "wrap" }}>
             <span style={{ background: article.is_free ? (isLightMode ? "#e8f5e8" : "#0f1f0f") : (isLightMode ? "#fff8e6" : "#131309"), color: article.is_free ? "#4a8e4a" : theme.gold, border: "1px solid " + (article.is_free ? "#4a8e4a44" : "#C9A84C44"), padding: "3px 10px", borderRadius: "4px", fontSize: "0.68rem", fontWeight: "600", letterSpacing: "0.08em" }}>{article.is_free ? "FREE" : "PREMIUM"}</span>
             {article.is_free && !isSubscribed && !isAdmin && !freeExpired && article.article_date && (
@@ -1547,7 +1650,20 @@ export default function ArticleDetailPage() {
             </div>
           )}
 
-          <div ref={articleBodyRef} style={{ fontFamily: "'Merriweather', Georgia, serif", lineHeight: 1.85, fontSize: "clamp(0.95rem, 2.5vw, 1.1rem)", color: theme.text }}>
+          {/* Reading toolbar: text size and passage theme */}
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap", background: theme.cardBg, border: "1px solid " + theme.border, borderRadius: "8px", padding: "6px 8px", marginBottom: "28px", position: isWide ? "sticky" : "static", top: 0, zIndex: 5 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+              <button aria-label="Smaller text" onClick={() => changeFont(-0.1)} disabled={fontScale <= 0.9} style={{ padding: "5px 10px", borderRadius: "6px", border: "1px solid " + theme.border, background: "transparent", color: fontScale <= 0.9 ? theme.border : theme.text, cursor: fontScale <= 0.9 ? "default" : "pointer", fontFamily: "Inter, sans-serif", fontSize: "0.8rem" }}>A−</button>
+              <span style={{ fontSize: "0.7rem", color: theme.subtext, minWidth: "40px", textAlign: "center", fontFamily: "Inter, sans-serif" }}>{Math.round(fontScale * 100)}%</span>
+              <button aria-label="Larger text" onClick={() => changeFont(0.1)} disabled={fontScale >= 1.3} style={{ padding: "5px 10px", borderRadius: "6px", border: "1px solid " + theme.border, background: "transparent", color: fontScale >= 1.3 ? theme.border : theme.text, cursor: fontScale >= 1.3 ? "default" : "pointer", fontFamily: "Inter, sans-serif", fontSize: "0.95rem" }}>A+</button>
+            </div>
+            <div style={{ display: "flex", gap: "4px", background: theme.statBg, borderRadius: "6px", padding: "3px" }}>
+              <button onClick={() => changePaper(false)} style={{ padding: "5px 12px", borderRadius: "4px", border: "none", background: !paperTheme ? "#C9A84C" : "transparent", color: !paperTheme ? "#0A0A0A" : theme.subtext, cursor: "pointer", fontFamily: "Inter, sans-serif", fontSize: "0.75rem", fontWeight: "600" }}>Obsidian</button>
+              <button onClick={() => changePaper(true)} style={{ padding: "5px 12px", borderRadius: "4px", border: "none", background: paperTheme ? "#C9A84C" : "transparent", color: paperTheme ? "#0A0A0A" : theme.subtext, cursor: "pointer", fontFamily: "Inter, sans-serif", fontSize: "0.75rem", fontWeight: "600" }}>Warm Paper</button>
+            </div>
+          </div>
+
+          <div ref={articleBodyRef} style={{ fontFamily: "'Merriweather', Georgia, serif", lineHeight: 1.8, fontSize: `calc(clamp(0.95rem, 2.5vw, 1.1rem) * ${fontScale})`, color: paperTheme ? "#1a1a1a" : theme.text, maxWidth: "66ch", background: paperTheme ? "#F5F0E8" : "transparent", border: paperTheme ? "1px solid #e0d2b4" : "none", borderRadius: paperTheme ? "12px" : "0", padding: paperTheme ? "clamp(20px, 4vw, 40px)" : "0", transition: "background 0.3s, color 0.3s" }}>
             {paragraphs.map((para: string, i: number) => (
               <div key={i} style={{ marginBottom: "44px" }}>
                 {para.split(/\n+/).map((line: string, idx: number) => {
@@ -1633,6 +1749,9 @@ export default function ArticleDetailPage() {
             </div>
           )}
 
+          </div>
+
+          <div style={rightPaneStyle}>
           {canTest && !showInference && (
             <div style={{ marginTop: "48px", background: theme.cardBg, border: "1px solid #C9A84C44", borderRadius: "8px", padding: "28px", textAlign: "center" }}>
               <div style={{ fontSize: "1.5rem", marginBottom: "12px" }}>🧠</div>
@@ -1794,6 +1913,8 @@ export default function ArticleDetailPage() {
           <div style={{ marginTop: "64px", paddingTop: "28px", borderTop: "1px solid " + theme.divider, display: "flex", justifyContent: "space-between" }}>
             <a href="/articles" style={{ color: theme.gold, opacity: 0.9, textDecoration: "none", fontSize: "0.9rem", fontFamily: "'Inter', sans-serif" }}>All Articles</a>
             <a href="/" style={{ color: theme.gold, opacity: 0.9, textDecoration: "none", fontSize: "0.9rem", fontFamily: "'Inter', sans-serif" }}>Home</a>
+          </div>
+          </div>
           </div>
         </article>
       </main>
