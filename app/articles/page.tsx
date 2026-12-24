@@ -125,6 +125,10 @@ export default function ArticlesPage() {
   const [archiveLoading, setArchiveLoading] = useState(false);
   const [archiveReadIds, setArchiveReadIds] = useState<Set<string>>(new Set());
   const [archiveInferenceIds, setArchiveInferenceIds] = useState<Set<string>>(new Set());
+  // Date presets, unread filter, and which dropdown is open
+  const [archivePreset, setArchivePreset] = useState<"" | "7d" | "month">("");
+  const [archiveStatus, setArchiveStatus] = useState<"" | "unread">("");
+  const [openMenu, setOpenMenu] = useState<"" | "genre" | "date">("");
 
   // Profile panel state
   const [showProfile, setShowProfile] = useState(false);
@@ -306,15 +310,25 @@ export default function ArticlesPage() {
   // Loads past articles. Filters are optional: a date, a genre, or both.
   // page 0 replaces the list; later pages add to it.
   // Only 2 Months and yearly subscribers get here (the server would block the text anyway).
-  const runArchive = async (date: string, genre: string, page: number) => {
+  const runArchive = async (date: string, genre: string, page: number, preset: "" | "7d" | "month" = archivePreset) => {
     if (!user || !fullArchive) return;
-    if (!date && !genre) {
+    if (!date && !genre && !preset) {
       setArchiveArticles([]);
       setArchiveHasMore(false);
       return;
     }
     setArchiveLoading(true);
     const from = page * PAGE_SIZE;
+
+    // Date presets: last 7 days, or this month so far (up to yesterday)
+    let rangeStart = "";
+    if (preset === "7d") {
+      const d = new Date(istYesterday + "T00:00:00Z");
+      d.setUTCDate(d.getUTCDate() - 6);
+      rangeStart = d.toISOString().slice(0, 10);
+    } else if (preset === "month") {
+      rangeStart = istYesterday.slice(0, 8) + "01";
+    }
 
     let q = supabase
       .from("article_cards")
@@ -325,6 +339,7 @@ export default function ArticlesPage() {
       .range(from, from + PAGE_SIZE - 1);
     if (date) q = q.eq("article_date", date);
     if (genre) q = q.eq("genre", genre);
+    if (rangeStart) q = q.gte("article_date", rangeStart);
 
     const { data: arts } = await q;
     const list = arts ?? [];
@@ -361,6 +376,41 @@ export default function ArticlesPage() {
     setArchiveHasMore(list.length === PAGE_SIZE);
     setArchiveLoading(false);
   };
+
+  // Re-runs the archive query whenever a filter or the tab changes
+  useEffect(() => {
+    if (activeTab !== "archive" || !user || !fullArchive) return;
+    setArchivePage(0);
+    runArchive(archiveDate, archiveGenre, 0, archivePreset);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, archiveDate, archiveGenre, archivePreset, user, fullArchive]);
+
+  // Unread means not read and not attempted. Applied to the articles loaded so far.
+  const visibleArchive = archiveStatus === "unread"
+    ? archiveArticles.filter((a: any) => !archiveReadIds.has(a.id) && !archiveInferenceIds.has(a.id))
+    : archiveArticles;
+
+  const pillStyle = (on: boolean): React.CSSProperties => ({
+    padding: "7px 14px", borderRadius: "20px", border: "1px solid " + (on ? "#C9A84C" : "#333"),
+    background: on ? "#C9A84C22" : "transparent", color: on ? "#C9A84C" : (fullArchive ? "#888" : "#666"),
+    cursor: "pointer", fontSize: "0.78rem", fontFamily: "Inter, sans-serif", whiteSpace: "nowrap",
+  });
+  const optStyle = (on: boolean): React.CSSProperties => ({
+    padding: "8px 10px", borderRadius: "6px", border: "1px solid " + (on ? "#C9A84C" : "#2a2a2a"),
+    background: on ? "#C9A84C22" : "transparent", color: on ? "#C9A84C" : "#ccc",
+    cursor: "pointer", fontSize: "0.78rem", fontFamily: "Inter, sans-serif", textAlign: "left",
+  });
+  const popoverStyle: React.CSSProperties = {
+    position: "absolute", top: "calc(100% + 8px)", left: 0, zIndex: 42, background: "#111",
+    border: "1px solid #C9A84C44", borderRadius: "8px", padding: "12px", minWidth: "300px",
+    maxWidth: "calc(100vw - 32px)", boxShadow: "0 12px 32px rgba(0,0,0,0.6)",
+  };
+  const chip = (label: string, onRemove: () => void) => (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#C9A84C22", border: "1px solid #C9A84C", color: "#C9A84C", padding: "5px 10px", borderRadius: "20px", fontSize: "0.78rem", fontFamily: "Inter, sans-serif" }}>
+      {label}
+      <button onClick={onRemove} aria-label="Remove filter" style={{ background: "transparent", border: "none", color: "#C9A84C", cursor: "pointer", fontSize: "0.9rem", padding: 0, lineHeight: 1 }}>×</button>
+    </span>
+  );
 
   const handleArticleClick = (article: any) => {
     window.location.href = "/articles/" + article.id;
@@ -648,19 +698,76 @@ export default function ArticlesPage() {
           )}
         </div>
 
-        {/* Tabs: everyone sees them. Without the 2 Months or yearly plan, Past Articles shows a lock and leads to the plans. */}
-        <div style={{ display: "flex", gap: "4px", marginBottom: "32px", background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "4px", width: "fit-content" }}>
-          <button
-            onClick={() => setActiveTab("today")}
-            style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "today" ? "#C9A84C" : "transparent", color: activeTab === "today" ? "#0A0A0A" : "#888", transition: "all 0.15s" }}>
-            Today
-          </button>
-          <button
-            onClick={() => setActiveTab("archive")}
-            title={fullArchive ? "" : "Included in the 2 Months and CAT 2027 Full-Year Pack plans"}
-            style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "archive" ? "#C9A84C" : "transparent", color: activeTab === "archive" ? "#0A0A0A" : (fullArchive ? "#888" : "#666"), transition: "all 0.15s", display: "flex", alignItems: "center", gap: "6px" }}>
-            Past Articles{!fullArchive && " 🔒"}
-          </button>
+        {/* Command bar: tabs and archive filters in one place. Filters show only on Past Articles. */}
+        <div style={{ background: "#111", border: "1px solid #1e1e1e", borderRadius: "8px", padding: "8px", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "space-between", marginBottom: "24px" }}>
+          <div style={{ display: "flex", gap: "4px", padding: "4px", background: "#0A0A0A", borderRadius: "6px" }}>
+            <button
+              onClick={() => setActiveTab("today")}
+              style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "today" ? "#C9A84C" : "transparent", color: activeTab === "today" ? "#0A0A0A" : "#888", transition: "all 0.15s" }}>
+              Today
+            </button>
+            <button
+              onClick={() => setActiveTab("archive")}
+              title={fullArchive ? "" : "Included in the 2 Months and CAT 2027 Full-Year Pack plans"}
+              style={{ padding: "8px 20px", borderRadius: "6px", border: "none", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", fontWeight: "600", background: activeTab === "archive" ? "#C9A84C" : "transparent", color: activeTab === "archive" ? "#0A0A0A" : (fullArchive ? "#888" : "#666"), transition: "all 0.15s" }}>
+              Past Articles{!fullArchive && " 🔒"}
+            </button>
+          </div>
+
+          {activeTab === "archive" && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+              {openMenu && <div onClick={() => setOpenMenu("")} style={{ position: "fixed", inset: 0, zIndex: 40 }} />}
+
+              <div style={{ position: "relative", zIndex: 41 }}>
+                <button
+                  onClick={() => { if (!fullArchive) { goToPlans(); return; } setOpenMenu(openMenu === "genre" ? "" : "genre"); }}
+                  style={pillStyle(archiveGenre !== "")}>
+                  Genre: {archiveGenre || "All"} ▾
+                </button>
+                {openMenu === "genre" && (
+                  <div style={popoverStyle}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px" }}>
+                      <button onClick={() => { setArchiveGenre(""); setOpenMenu(""); }} style={optStyle(archiveGenre === "")}>All genres</button>
+                      {GENRES.map(g => (
+                        <button key={g} onClick={() => { setArchiveGenre(g); setOpenMenu(""); }} style={optStyle(archiveGenre === g)}>{g}</button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ position: "relative", zIndex: 41 }}>
+                <button
+                  onClick={() => { if (!fullArchive) { goToPlans(); return; } setOpenMenu(openMenu === "date" ? "" : "date"); }}
+                  style={pillStyle(!!archiveDate || archivePreset !== "")}>
+                  Date: {archiveDate ? (archiveDate === istYesterday ? "Yesterday" : archiveDate) : archivePreset === "7d" ? "Last 7 days" : archivePreset === "month" ? "This month" : "Any"} ▾
+                </button>
+                {openMenu === "date" && (
+                  <div style={{ ...popoverStyle, minWidth: "260px" }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px", marginBottom: "10px" }}>
+                      <button onClick={() => { setArchiveDate(istYesterday); setArchivePreset(""); setOpenMenu(""); }} style={optStyle(archiveDate === istYesterday)}>Yesterday</button>
+                      <button onClick={() => { setArchiveDate(""); setArchivePreset("7d"); setOpenMenu(""); }} style={optStyle(archivePreset === "7d")}>Last 7 days</button>
+                      <button onClick={() => { setArchiveDate(""); setArchivePreset("month"); setOpenMenu(""); }} style={optStyle(archivePreset === "month")}>This month</button>
+                      <button onClick={() => { setArchiveDate(""); setArchivePreset(""); setOpenMenu(""); }} style={optStyle(!archiveDate && !archivePreset)}>Any date</button>
+                    </div>
+                    <input
+                      type="date"
+                      max={istYesterday}
+                      value={archiveDate}
+                      onChange={e => { setArchiveDate(e.target.value); setArchivePreset(""); setOpenMenu(""); }}
+                      style={{ background: "#0A0A0A", border: "1px solid #C9A84C44", color: "#F5F0E8", padding: "8px 10px", borderRadius: "6px", fontSize: "0.85rem", fontFamily: "Inter, sans-serif", width: "100%", boxSizing: "border-box" }}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <button
+                onClick={() => { if (!fullArchive) { goToPlans(); return; } setArchiveStatus(archiveStatus ? "" : "unread"); }}
+                style={pillStyle(archiveStatus === "unread")}>
+                Status: {archiveStatus === "unread" ? "Unread" : "All"}
+              </button>
+            </div>
+          )}
         </div>
 
         {daysLeft !== null && isSubscribed && !isAdmin && (
@@ -803,66 +910,24 @@ export default function ArticlesPage() {
               </div>
             )}
 
-            <div style={{ marginBottom: "24px" }}>
-              <p style={{ color: "#C9A84C", fontSize: "0.75rem", letterSpacing: "0.15em", marginBottom: "10px", fontFamily: "Inter, sans-serif" }}>FILTER BY GENRE</p>
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                {GENRES.map(g => {
-                  const selected = fullArchive && archiveGenre === g;
-                  return (
-                    <button key={g}
-                      onClick={() => {
-                        if (!fullArchive) { goToPlans(); return; }
-                        const next = selected ? "" : g;
-                        setArchiveGenre(next);
-                        setArchivePage(0);
-                        runArchive(archiveDate, next, 0);
-                      }}
-                      style={{ padding: "6px 14px", borderRadius: "20px", border: "1px solid " + (selected ? "#C9A84C" : "#333"), background: selected ? "#C9A84C22" : "transparent", color: selected ? "#C9A84C" : (fullArchive ? "#888" : "#666"), cursor: "pointer", fontSize: "0.78rem", fontFamily: "Inter, sans-serif", opacity: fullArchive ? 1 : 0.6 }}>
-                      {g}{!fullArchive && " 🔒"}
-                    </button>
-                  );
-                })}
+            {fullArchive && (archiveGenre || archiveDate || archivePreset || archiveStatus) && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", marginBottom: "16px" }}>
+                {archiveGenre && chip(archiveGenre, () => setArchiveGenre(""))}
+                {archiveDate && chip(archiveDate === istYesterday ? "Yesterday" : archiveDate, () => setArchiveDate(""))}
+                {archivePreset && chip(archivePreset === "7d" ? "Last 7 days" : "This month", () => setArchivePreset(""))}
+                {archiveStatus && chip("Unread", () => setArchiveStatus(""))}
+                <span style={{ color: "#888", fontSize: "0.78rem", fontFamily: "Inter, sans-serif", marginLeft: "4px" }}>
+                  Showing {visibleArchive.length}{archiveHasMore ? "+" : ""} article{visibleArchive.length === 1 ? "" : "s"}
+                </span>
               </div>
-            </div>
+            )}
+            {fullArchive && (
+              <p style={{ opacity: 0.35, fontSize: "0.75rem", marginBottom: "24px", fontFamily: "Inter, sans-serif" }}>
+                ✓ Read and ✓ Attempted badges show your progress on each article.
+              </p>
+            )}
 
-            <div style={{ marginBottom: "28px" }}>
-              <p style={{ color: "#C9A84C", fontSize: "0.75rem", letterSpacing: "0.15em", marginBottom: "10px", fontFamily: "Inter, sans-serif" }}>SELECT A DATE (OPTIONAL)</p>
-              <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
-                <input
-                  type="date"
-                  max={istYesterday}
-                  disabled={!fullArchive}
-                  value={archiveDate}
-                  onClick={() => { if (!fullArchive) goToPlans(); }}
-                  onChange={e => {
-                    if (!fullArchive) return;
-                    const v = e.target.value;
-                    setArchiveDate(v);
-                    setArchivePage(0);
-                    runArchive(v, archiveGenre, 0);
-                  }}
-                  style={{ background: "#111", border: "1px solid #C9A84C44", color: "#F5F0E8", padding: "10px 16px", borderRadius: "6px", fontSize: "0.9rem", fontFamily: "Inter, sans-serif", cursor: fullArchive ? "pointer" : "not-allowed", outline: "none", opacity: fullArchive ? 1 : 0.5 }}
-                />
-                {archiveDate && fullArchive && (
-                  <button
-                    onClick={() => {
-                      setArchiveDate("");
-                      setArchivePage(0);
-                      runArchive("", archiveGenre, 0);
-                    }}
-                    style={{ background: "transparent", border: "1px solid #333", color: "#888", padding: "8px 14px", borderRadius: "4px", cursor: "pointer", fontSize: "0.78rem", fontFamily: "Inter, sans-serif" }}>
-                    Clear date
-                  </button>
-                )}
-              </div>
-              {fullArchive && (
-                <p style={{ opacity: 0.35, fontSize: "0.75rem", marginTop: "8px", fontFamily: "Inter, sans-serif" }}>
-                  ✓ Read and ✓ Attempted badges show your progress on each article.
-                </p>
-              )}
-            </div>
-
-            {fullArchive && !archiveDate && !archiveGenre && (
+            {fullArchive && !archiveDate && !archiveGenre && !archivePreset && (
               <div style={{ textAlign: "center", padding: "60px 20px", opacity: 0.35 }}>
                 <div style={{ fontSize: "2rem", marginBottom: "12px" }}>📚</div>
                 <div style={{ fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>Pick a genre or a date to browse past articles</div>
@@ -871,17 +936,23 @@ export default function ArticlesPage() {
 
             {archiveLoading && <ArticlesSkeleton compact />}
 
-            {fullArchive && !archiveLoading && (archiveDate || archiveGenre) && archiveArticles.length === 0 && (
+            {fullArchive && !archiveLoading && (archiveDate || archiveGenre || archivePreset) && archiveArticles.length === 0 && (
               <div style={{ textAlign: "center", padding: "60px 20px", opacity: 0.4 }}>
                 <div style={{ fontSize: "0.9rem", fontFamily: "Inter, sans-serif" }}>No articles found.</div>
               </div>
             )}
 
-            {archiveArticles.length > 0 && (
+            {visibleArchive.length > 0 && (
               <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-                {archiveArticles.map((article: any) => (
+                {visibleArchive.map((article: any) => (
                   <ArticleCard key={article.id} article={article} showDelete={false} />
                 ))}
+              </div>
+            )}
+
+            {fullArchive && !archiveLoading && archiveArticles.length > 0 && visibleArchive.length === 0 && (
+              <div style={{ textAlign: "center", padding: "40px 20px", opacity: 0.4, fontFamily: "Inter, sans-serif", fontSize: "0.9rem" }}>
+                None of the loaded articles are unread. Load more to keep looking.
               </div>
             )}
 
@@ -891,7 +962,7 @@ export default function ArticlesPage() {
                   onClick={() => {
                     const next = archivePage + 1;
                     setArchivePage(next);
-                    runArchive(archiveDate, archiveGenre, next);
+                    runArchive(archiveDate, archiveGenre, next, archivePreset);
                   }}
                   style={{ background: "transparent", border: "1px solid #C9A84C44", color: "#C9A84C", padding: "10px 24px", borderRadius: "4px", cursor: "pointer", fontSize: "0.85rem", fontFamily: "Inter, sans-serif" }}>
                   Load more
