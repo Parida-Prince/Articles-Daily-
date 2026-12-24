@@ -58,30 +58,41 @@ const lockedSources = articles
 const readTime = freeArticle.estimated_read_time || 4;
 const teaser = freeArticle.passage_conclusion;
 
-// 6. Format the exact Daily VARC Read post
+// 6. Format the Daily VARC Read post (clean text; links move to buttons below)
 const message = [
   `⚡ Daily VARC Read | ${displayDate}`,
   ``,
   `🆓 FREE READ — ${freeArticle.genre} | ${freeArticle.source}`,
   `${teaser} Read the ${readTime}-min passage & test your inference accuracy.`,
   ``,
-  `👉 Read Free: https://www.articlesdaily.in/free/${todayISO}`,
-  ``,
   `🔒 Locked in Articles Daily+ (3 more reads today):`,
   `${lockedSources}`,
-  ``,
-  `📌 Unlock all 4 daily reads + Scan Mode:`,
-  `https://articlesdaily.in/#pricing`,
 ].join("\n");
 
-// 7. Send to Telegram
+// 7. Send to Telegram with stacked inline buttons
 const tgRes = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN.trim()}/sendMessage`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
     chat_id: TELEGRAM_CHAT_ID.trim(),
     text: message,
-    disable_web_page_preview: false,
+    disable_web_page_preview: true,
+    reply_markup: {
+      inline_keyboard: [
+        [
+          {
+            text: "📖 Read Free Passage",
+            url: `https://www.articlesdaily.in/free/${todayISO}`,
+          },
+        ],
+        [
+          {
+            text: "🔓 Unlock All 4 Reads + Scan Mode",
+            url: "https://articlesdaily.in/#pricing",
+          },
+        ],
+      ],
+    },
   }),
 });
 
@@ -89,4 +100,4 @@ if (!tgRes.ok) {
   throw new Error(`Telegram error (${tgRes.status}): ${await tgRes.text()}`);
 }
 
-console.log(`Successfully posted Daily VARC Read for ${todayISO}.`);
+console.log(`Successfully posted Daily VARC Read with buttons for ${todayISO}.`);
