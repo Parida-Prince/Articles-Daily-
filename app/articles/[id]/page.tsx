@@ -339,6 +339,8 @@ export default function ArticleDetailPage() {
   const [freeExpired, setFreeExpired] = useState(false);
   // This month's real counts for the expired-free message (logged-in readers only)
   const [monthStats, setMonthStats] = useState<{ read: number; attempted: number } | null>(null);
+  // Seconds of reading before the inference question unlocks
+  const INFERENCE_UNLOCK_SECONDS = 120;
   // How far the reader has scrolled through the page, from 0 to 1
   const [scrollProgress, setScrollProgress] = useState(0);
   // Split-pane layout: true on desktop (1180px and up), false on tablet and mobile
@@ -818,8 +820,8 @@ export default function ArticleDetailPage() {
 
   useEffect(() => {
     if (buttonUnlocked || showInference || !article) return;
-    const minTime = Math.max(45, (article.estimated_read_time ?? 4) * 60 * 0.5);
-    if (readingTime >= minTime && scrollDepthReached) setButtonUnlocked(true);
+    // The inference question unlocks after 2 minutes (120 seconds) of reading
+    if (readingTime >= INFERENCE_UNLOCK_SECONDS) setButtonUnlocked(true);
   }, [readingTime, scrollDepthReached, article, buttonUnlocked, showInference]);
 
   useEffect(() => {
@@ -1059,13 +1061,13 @@ export default function ArticleDetailPage() {
     ? { maxWidth: 1320, margin: "0 auto", padding: "0 clamp(24px, 3vw, 40px)" }
     : { maxWidth: 700, margin: "0 auto" };
   const gridStyle: React.CSSProperties = isWide
-    ? { display: "grid", gridTemplateColumns: "58fr 42fr", height: paneH }
+    ? { display: "grid", gridTemplateColumns: "58fr 42fr", alignItems: "start", height: paneH }
     : {};
   const leftPaneStyle: React.CSSProperties = isWide
-    ? { height: paneH, overflowY: "auto", padding: "48px 40px 80px 0", minWidth: 0 }
+    ? { height: paneH, overflowY: "auto", padding: "48px 40px 120px 0", minWidth: 0, alignSelf: "start", scrollbarWidth: "thin", scrollbarColor: "#333 transparent", overscrollBehavior: "contain" }
     : { display: mobileView === "passage" ? "block" : "none", padding: "clamp(32px, 5vw, 64px) clamp(16px, 4vw, 40px) 80px" };
   const rightPaneStyle: React.CSSProperties = isWide
-    ? { height: paneH, overflowY: "auto", padding: "48px 0 80px 40px", borderLeft: "1px solid " + theme.border, minWidth: 0 }
+    ? { height: paneH, overflowY: "auto", padding: "48px 0 120px 40px", borderLeft: "1px solid " + theme.border, minWidth: 0, alignSelf: "start", scrollbarWidth: "thin", scrollbarColor: "#333 transparent", overscrollBehavior: "contain" }
     : { display: mobileView === "questions" ? "block" : "none", padding: "24px clamp(16px, 4vw, 40px) 80px" };
 
   if (!article) return (
@@ -1760,14 +1762,14 @@ export default function ArticleDetailPage() {
               <p style={{ opacity: 0.45, fontSize: "0.78rem", marginBottom: "20px", color: theme.text, fontFamily: "Inter, sans-serif" }}>Your reading time stops here and counts toward the leaderboard.</p>
               {!buttonUnlocked && (
                 <p style={{ fontSize: "0.75rem", color: theme.gold, opacity: 0.6, marginBottom: "14px", fontFamily: "Inter, sans-serif" }}>
-                  {!scrollDepthReached ? "↓ Scroll to the end of the article to unlock" : `⏳ Unlocks in ${Math.max(0, Math.ceil(Math.max(45, (article.estimated_read_time ?? 4) * 60 * 0.5) - readingTime))}s`}
+                  {buttonUnlocked ? "✓ Ready when you are" : `⏳ Unlocks in ${Math.max(0, INFERENCE_UNLOCK_SECONDS - readingTime)}s`}
                 </p>
               )}
               <button
                 onClick={buttonUnlocked ? handleTestInference : undefined}
                 disabled={!buttonUnlocked}
                 style={{ background: buttonUnlocked ? theme.gold : theme.statBg, color: buttonUnlocked ? "#0A0A0A" : theme.subtext, border: "none", padding: "12px 28px", borderRadius: "4px", cursor: buttonUnlocked ? "pointer" : "not-allowed", fontSize: "0.9rem", fontWeight: "600", fontFamily: "Inter, sans-serif", opacity: buttonUnlocked ? 1 : 0.45, transition: "all 0.3s", width: "100%" }}>
-                {buttonUnlocked ? "Test My Inference" : "🔒 Read the full article to unlock"}
+                {buttonUnlocked ? "Test My Inference" : "🔒 Keep reading to unlock"}
               </button>
             </div>
           )}
